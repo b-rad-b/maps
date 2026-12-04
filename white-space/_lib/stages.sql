@@ -102,3 +102,45 @@ SELECT name, brand, basic_category, tax, confidence, lon, lat, src FROM (
   WHERE country = 'US' AND region = 'AZ' AND date_closed IS NULL
     AND lower(name) RLIKE '^eegee|^sonic drive|^bahama buck|^dutch bros|^jersey mike|^jimmy john|^firehouse subs|^subway|^port of subs|^potbelly|^capriotti|^cheba hut|^which wich|^baggin'
 )
+
+-- ===== inc8 (The Joint rebuild, 4 December 2026)
+WITH v AS (
+  SELECT geoid,
+    SUM(CASE WHEN variable = 'B01003_001' THEN estimate END) AS tpop,
+    SUM(CASE WHEN variable = 'B19001_002' THEN estimate END) AS b02, SUM(CASE WHEN variable = 'B19001_003' THEN estimate END) AS b03,
+    SUM(CASE WHEN variable = 'B19001_004' THEN estimate END) AS b04, SUM(CASE WHEN variable = 'B19001_005' THEN estimate END) AS b05,
+    SUM(CASE WHEN variable = 'B19001_006' THEN estimate END) AS b06, SUM(CASE WHEN variable = 'B19001_007' THEN estimate END) AS b07,
+    SUM(CASE WHEN variable = 'B19001_008' THEN estimate END) AS b08, SUM(CASE WHEN variable = 'B19001_009' THEN estimate END) AS b09,
+    SUM(CASE WHEN variable = 'B19001_010' THEN estimate END) AS b10, SUM(CASE WHEN variable = 'B19001_011' THEN estimate END) AS b11,
+    SUM(CASE WHEN variable = 'B19001_012' THEN estimate END) AS b12, SUM(CASE WHEN variable = 'B19001_013' THEN estimate END) AS b13,
+    SUM(CASE WHEN variable = 'B19001_014' THEN estimate END) AS b14, SUM(CASE WHEN variable = 'B19001_015' THEN estimate END) AS b15,
+    SUM(CASE WHEN variable = 'B19001_016' THEN estimate END) AS b16, SUM(CASE WHEN variable = 'B19001_017' THEN estimate END) AS b17
+  FROM wherobots_open_data.us_census.acs_5yr_estimates
+  WHERE geo_level = 'tract' AND table_id IN ('B01003','B19001') AND (substr(geoid, -11, 2) IN ('04','32','35','06'))
+  GROUP BY geoid
+)
+SELECT ST_H3CellIDs(ST_Point(g.cell_lon, g.cell_lat), 8, false)[0] AS h3,
+  SUM(g.pop*v.b02/v.tpop) b02, SUM(g.pop*v.b03/v.tpop) b03, SUM(g.pop*v.b04/v.tpop) b04, SUM(g.pop*v.b05/v.tpop) b05, SUM(g.pop*v.b06/v.tpop) b06,
+  SUM(g.pop*v.b07/v.tpop) b07, SUM(g.pop*v.b08/v.tpop) b08, SUM(g.pop*v.b09/v.tpop) b09, SUM(g.pop*v.b10/v.tpop) b10, SUM(g.pop*v.b11/v.tpop) b11,
+  SUM(g.pop*v.b12/v.tpop) b12, SUM(g.pop*v.b13/v.tpop) b13, SUM(g.pop*v.b14/v.tpop) b14, SUM(g.pop*v.b15/v.tpop) b15, SUM(g.pop*v.b16/v.tpop) b16, SUM(g.pop*v.b17/v.tpop) b17
+FROM wherobots_open_data.us_census.population_grid_500m g
+JOIN v ON substr(v.geoid, -11) = g.primary_tract_geoid
+WHERE g.pop > 0 AND v.tpop > 0 AND g.state_fips IN ('04','32','35','06')
+GROUP BY 1
+;
+
+-- ===== anchorplaces (The Joint rebuild, 4 December 2026)
+SELECT names.primary AS name, brand.names.primary AS brand, basic_category, taxonomy.primary AS tax, confidence, ST_X(geometry) AS lon, ST_Y(geometry) AS lat
+FROM wherobots_open_data.overture_maps_foundation.places_place
+WHERE bbox.xmin BETWEEN -121.4 AND -102.9 AND bbox.ymin BETWEEN 31.3 AND 42.1 AND (operating_status IS NULL OR operating_status = 'open') AND (
+  taxonomy.primary RLIKE 'supermarket|grocery'
+  OR lower(concat_ws(' ', names.primary, brand.names.primary)) RLIKE 'starbucks|chipotle|orangetheory|massage envy|homegoods|home goods|petsmart|^target|walmart|safeway|albertsons|fry.s (food|market)|vons|ralphs|stater bros|bashas|winco|smith.s|trader joe|whole foods|sprouts')
+;
+
+-- ===== qsrnail8 (The Joint rebuild, 4 December 2026)
+SELECT ST_H3CellIDs(geometry, 8, false)[0] AS h3, taxonomy.primary AS tax, COUNT(*) AS n
+FROM wherobots_open_data.overture_maps_foundation.places_place
+WHERE bbox.xmin BETWEEN -121.4 AND -102.9 AND bbox.ymin BETWEEN 31.3 AND 42.1 AND confidence >= 0.5 AND (operating_status IS NULL OR operating_status = 'open')
+  AND taxonomy.primary RLIKE 'fast_food|nail_salon|burger|pizza|sandwich|taco|coffee_shop|chicken'
+GROUP BY 1, 2
+;

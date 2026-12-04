@@ -114,12 +114,58 @@ d["inc_pct"] = (100 * d.inc_share).round(); d["ba_pct"] = (100 * d.ba_share).cli
 d["own_r"] = count_within(own)
 d["comp_r"] = count_within(comp)
 
-k, v = B["min_market"]
-d = d[d[k] >= v].reset_index(drop=True)
 
+# --- optional: trade-area median household income, estimated from the ACS B19001 brackets summed over the radius
+if B.get("income_band"):
+    inc = rd("inc8"); inc["h3"] = inc.h3.map(hx)
+    inc = acs[["h3"]].merge(inc, on="h3", how="left").fillna(0)
+    bc = [f"b{i:02d}" for i in range(2, 18)]
+    EDGE = np.array([0, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 100, 125, 150, 200, 300]) * 1000.0   # top bracket closed at $300K
+    Bv = inc[bc].to_numpy()
+    T = M @ Bv + np.vstack([Bv[own_idx[c]] if c in own_idx.index else np.zeros(16) for c in d.h3])
+    cum = np.cumsum(T, axis=1); half = cum[:, -1] / 2
+    i = np.minimum((cum < half[:, None]).sum(1), 15); rows = np.arange(len(d))
+    lo = np.where(i > 0, cum[rows, np.maximum(i - 1, 0)], 0.0)
+    d["mhi_r"] = EDGE[i] + (EDGE[i + 1] - EDGE[i]) * (half - lo) / np.maximum(T[rows, i], 1e-9)
+    a, b = B["income_band"]; fade = B.get("income_fade", (25000, 50000))
+    d["inc_band"] = np.clip(np.minimum((d.mhi_r - (a - fade[0])) / fade[0], ((b + fade[1]) - d.mhi_r) / fade[1]), 0, 1)
+
+# --- optional: grocery anchor and co-tenants in the hexagon or one touching it
+if B.get("cotenant"):
+    C = B["cotenant"]
+    ap = rd("anchorplaces"); ap = ap[ap.confidence.fillna(1) >= 0.5].copy()
+    ap["l"] = (ap.name.fillna("") + " | " + ap.brand.fillna("")).str.lower().str.replace("’", "'")
+    ap["h3"] = [h3.latlng_to_cell(a_, o_, 8) for a_, o_ in zip(ap.lat, ap.lon)]
+    tax = ap.tax.fillna("")
+    anchors = set(ap[tax.str.contains("grocery|supermarket|superstore") & ap.l.str.contains(C["anchor"]) & ~ap.l.str.contains(C["anchor_not"])].h3)
+    named = {}
+    for label, rx in C["named"].items():
+        m = ap.l.str.contains(rx) & ~tax.isin(["atm", "optometry", "eyewear_store", "pharmacy", "marketing_agency", "farm_equipment_and_supply"])
+        for c in ap[m].h3: named.setdefault(c, set()).add(label)
+    qn = rd("qsrnail8"); qn["h3"] = qn.h3.map(hx)
+    qsr = qn[qn.tax.isin(C["qsr_tax"])].groupby("h3").n.sum().to_dict(); nail = qn[qn.tax.eq("nail_salon")].groupby("h3").n.sum().to_dict()
+    A, N, Q, L = [], [], [], []
+    for c in d.h3:
+        ring = h3.grid_disk(c, 1)
+        A.append(int(any(x in anchors for x in ring))); N.append(len(set().union(*[named.get(x, set()) for x in ring])))
+        Q.append(sum(qsr.get(x, 0) for x in ring)); L.append(sum(nail.get(x, 0) for x in ring))
+    d["anchor"], d["named"], d["qsr"], d["nail"] = A, N, Q, L
+    w = C["weights"]
+    d["cot"] = w[0] * d.anchor + w[1] * d.named.clip(upper=3) / 3 + w[2] * d.qsr.clip(upper=3) / 3 + w[3] * d.nail.clip(upper=2) / 2
+    d["cot_100"] = (100 * d.cot).round()
+    print(" co-tenancy: anchor stores", len(anchors), "hex share with anchor", round(float(np.mean(A)), 3))
+
+if "min_rule" in B:
+    d = d[B["min_rule"](d)].reset_index(drop=True)
+else:
+    k, v = B["min_market"]
+    d = d[d[k] >= v].reset_index(drop=True)
+
+rnd = lambda x, f: int(round(x / f) * f)
 # --- score = demand x openness; class
 pr = lambda s: (s.rank(method="min") - 1) / max(len(s) - 1, 1)
-d["demand"] = sum(w * pr(d[m]) for m, w in B["demand"].items())
+RAW = set(B.get("raw", []))               # metrics already on a 0 to 1 scale are used as they are, not ranked
+d["demand"] = sum(w * (d[m] if m in RAW else pr(d[m])) for m, w in B["demand"].items())
 d["openness"] = 1 / (1 + B["w_comp"] * d.comp_r + B["w_own"] * d.own_r)
 d["score"] = (100 * d.demand * d.openness).round(1)
 d["cls"] = 1
@@ -142,7 +188,7 @@ picked = []
 for r in d[d.cls == 0].sort_values("score", ascending=False).itertuples():
     if all(h3.great_circle_distance((r.lat, r.lon), (q["lat"], q["lon"]), unit="km") > B["spacing_km"] for q in picked):
         picked.append({"label": label(r.lat, r.lon, r.county), "lat": round(r.lat, 4), "lon": round(r.lon, 4), "score": float(r.score), "h3": r.h3,
-                       "vals": {f[1]: int(round(getattr(r, f[1]), -2 if f[2] == 100 else 0)) for f in B["fields"]},
+                       "vals": {f[1]: rnd(getattr(r, f[1]), f[2]) for f in B["fields"]},
                        "comp": int(r.comp_r)})
     if len(picked) == 15: break
 xr = S / f"xstreets_{slug}.json"          # optional: cross streets for the picks (see cross_streets.py)
@@ -156,7 +202,6 @@ if xr.exists():
 (S / f"top_{slug}.json").write_text(json.dumps(picked, indent=1))
 for q in picked: print(" ", q["label"], q.get("at", ""), q["score"], q["vals"], "comp", q["comp"])
 
-rnd = lambda x, f: int(round(x / f) * f)
 # --- store by store (optional): each own store's trade area, rivals in it, and how much of it sister stores also reach
 health = None
 if B.get("health"):
@@ -203,7 +248,8 @@ elif B["counties"]:
               ["North Phoenix", -112.07, 33.68, 10.8], ["Central Phoenix", -112.05, 33.49, 11]]
 meta = {k: B[k] for k in ["title", "short", "brand", "concept", "comp_label", "comp_short", "demand_text", "min_text", "white_text", "contested_text", "area_text", "home"]}
 meta.update(radius_mi=B["radius_mi"], n=n, n_own=len((own if B.get("health") else inb(own))), n_comp=len(inb(comp)), fields=[f[0] for f in B["fields"]],
-            field_keys=[f[1] for f in B["fields"]], field_pct=[f[1].endswith("_pct") for f in B["fields"]], metros=metros, local=bool(B["counties"]),
+            field_keys=[f[1] for f in B["fields"]], field_pct=[f[1].endswith("_pct") for f in B["fields"]], field_pre=["$" if f[1] == "mhi_r" else "" for f in B["fields"]],
+            note=B.get("note"), src_note=B.get("src_note"), metros=metros, local=bool(B["counties"]),
             w_comp=B["w_comp"], w_own=B["w_own"], health_view=bool(B.get("health")), official="24 November 2026" if B.get("own_file") else None)
 (OUT / slug).mkdir(parents=True, exist_ok=True)
 (OUT / slug / "data.js").write_text("window.WS=" + json.dumps({"meta": meta, "cells": cells, "counties": cnames, "stores": stores, "names": names, "top": picked, **({"health": health} if health else {})},

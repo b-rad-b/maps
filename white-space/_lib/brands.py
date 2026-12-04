@@ -12,6 +12,10 @@ JUNK = r"support office|closed|coming soon|floral|warehouse|careers|bakery|count
 RECOVERY_NAME = r"cryo|cold plunge|plunge|red light|infrared|sauna|float|recovery|recover\b|hyperbaric|iv drip|iv lounge|iv therapy|hydration|contrast therap|biohack|longevity"
 RECOVERY_EXCLUDE = r"addict|detox|rehab|sober|treatment|behavioral|mental|trauma|eating|wound|towing|outpatient|chiropract|physical therapy|dental|pediatric|recovery (?:center|centers|services|village)"
 
+GROCERS = (r"safeway|albertsons|smart & final|vons\\b|ralphs|stater bros|walmart|fry's (?:food|market)|sprouts farmers|food 4 less|save mart|smith's (?:food|market)|superior grocers|bashas|food city|"
+           r"vallarta|winco|cardenas|grocery outlet|el super\\b|trader joe|whole foods|aldi\\b|raley|northgate|pavilions|natural grocers|lowe's market|gelson|99 ranch|lucky\\b|foodmaxx|"
+           r"el rancho|ranch market|aj's fine|king soopers|city market")
+
 SUBS = r"subway|jersey mike|jimmy john|firehouse subs|port of subs|potbelly|capriotti|cheba hut|which wich|baggin"
 
 BRANDS = {
@@ -36,23 +40,37 @@ BRANDS = {
         home=dict(longitude=-113.6, latitude=34.2, zoom=5.4), spacing_km=10,
     ),
     "the-joint": dict(
+        # Rebuilt December 2026 against The Joint's own published criteria: thejoint.com/realestate (site criteria) and
+        # thejointfranchise.com/research/makes-attractive-location/ (co-tenancy: grocery anchor, quick-service restaurants, nail salons).
         title="Where is there room for another walk-in chiropractic clinic?",
         short="The Joint white space",
         brand="The Joint Chiropractic", own_file="the-joint.json",
         concept="walk-in, membership chiropractic",
+        # 3 miles: the published 75,000 people and 25,000 to 40,000 households describe the same trade area only at about this radius.
+        # Checked on the 205 clinics in the study area: at 3 mi the middle clinic has 109,000 people and 37,400 households;
+        # at 5 mi it has 261,800 people and 91,300 households, far above the published household range.
         radius_mi=3,
         own=lambda p: p.lbrand.eq("the joint chiropractic") | (p.lname.str.match(r"the joint( chiropractic|\s*\.\.\.|$)") & (p.tax.eq("chiropractic") | p.basic_category.eq("complementary_and_alternative_medicine"))),
         comp=lambda p: p.tax.eq("chiropractic") | (p.lname.str.contains("chiropract") & p.basic_category.isin(["complementary_and_alternative_medicine", "health_care"])),
         comp_label="independent and chain chiropractors",
         comp_short="other chiropractors",
-        demand={"a2564_r": 0.45, "places": 0.25, "hh100_r": 0.15, "road_km": 0.15},
-        demand_text="adults aged 25 to 64 within 3 mi (45%), shops and services in the hex as a sign of a strip-center location (25%), households earning $100K+ within 3 mi (15%), arterial road in the hex (15%)",
+        income_band=(50000, 100000), income_fade=(25000, 50000),     # full credit inside the band, fading to zero at $25K and at $150K
+        cotenant=dict(
+            anchor=GROCERS, anchor_not=r"pharmacy|fuel|gas station|pickup|bakery|deli\b|coffee|liquor|floral",
+            named={"Starbucks": r"starbucks", "Chipotle": r"chipotle", "Orangetheory": r"orangetheory", "Massage Envy": r"massage envy",
+                   "Target": r"^target\b", "HomeGoods": r"homegoods|home goods", "PetSmart": r"petsmart"},
+            qsr_tax=["fast_food_restaurant", "sandwich_shop", "burger_restaurant", "taco_restaurant", "chicken_restaurant", "chicken_wings_restaurant", "coffee_shop"],
+            weights=(0.40, 0.30, 0.15, 0.15)),                       # grocery anchor, named co-tenants (up to 3), quick-service (up to 3), nail salons (up to 2)
+        demand={"pop_r": 0.30, "cot": 0.30, "inc_band": 0.20, "a2564_r": 0.10, "road_km": 0.10}, raw=["cot", "inc_band"],
+        demand_text="people within 3 mi (30%); co-tenancy in the hex and the ones touching it (30%: chain grocery store, The Joint's named co-tenants, quick-service restaurants, nail salons); fit of the estimated median household income within 3 mi to $50,000–$100,000 (20%); adults aged 25 to 64 within 3 mi (10%); arterial road in the hex (10%)",
         w_comp=0.03, w_own=1.0,
-        min_market=("a2564_r", 25000), min_text="25,000+ adults aged 25 to 64 within 3 miles",
+        min_rule=lambda d: (d.pop_r >= 75000) & (d.hh_r >= 25000), min_text="75,000+ people and 25,000+ households within 3 miles (The Joint's published minimums)",
         white=lambda d: d.comp_r / (d.a2564_r / 10000) <= 2.0, white_text="no clinic of The Joint within 3 miles, and at most 2 other chiropractors per 10,000 working-age adults",
         contested_text="no clinic of The Joint within 3 miles, but more than 2 other chiropractors per 10,000 working-age adults",
         counties=None, area_text="Arizona, Nevada, New Mexico and Southern California",
-        fields=[("Adults 25–64 within 3 mi", "a2564_r", 100), ("Households $100K+ within 3 mi", "hh100_r", 100), ("Places in hex", "places", 1)],
+        fields=[("People within 3 mi", "pop_r", 100), ("Households within 3 mi", "hh_r", 100), ("Median household income within 3 mi (est.)", "mhi_r", 1000), ("Co-tenancy score (0–100)", "cot_100", 1)],
+        note="This is a <b>format sample</b>: it screens public data against The Joint's published site criteria (<a href=\"https://www.thejoint.com/realestate\">thejoint.com/realestate</a>) and the co-tenancy described on its franchise site (<a href=\"https://www.thejointfranchise.com/research/makes-attractive-location/\">thejointfranchise.com</a>). It uses no member or sales data.",
+        src_note="The Joint Chiropractic locations: the brand's public store locator, read 24 November 2026. Other chiropractors, grocery stores, co-tenants, quick-service restaurants and nail salons: Overture Maps places (read 24 November and 4 December 2026), matched by category, name and brand, so some are missed or misplaced. Household income brackets: ACS 2020–2024 table B19001. Site criteria: thejoint.com/realestate and thejointfranchise.com, read 4 December 2026. Scoring rebuilt 4 December 2026.",
         home=dict(longitude=-113.6, latitude=34.2, zoom=5.4), spacing_km=10,
     ),
     "optimyze": dict(
