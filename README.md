@@ -11,6 +11,7 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `home-ranges/rita-ranch/` | three.js (public-data neighborhood map) | Live |
 | `protomaps-southern-arizona/` | Protomaps / PMTiles + MapLibre GL JS (self-hosted basemap, no key) | Live |
 | `under-the-canopy/` | three.js scroll story (lidar, location withheld) | Live |
+| `trail/` | MapLibre GL JS + PMTiles PWA (Senda: offline trail map, hike log, desert planner) | Live |
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |
 | `white-space/optimyze/`, `the-joint/`, `sprouts/` | Wherobots + deck.gl (brand recipes) | Live |
 | Drive-thru coffee site selection | CARTO Builder | Building |
@@ -27,3 +28,7 @@ Home-range maps (`home-ranges/`) share one three.js app in `home-ranges/_lib/` (
 Coffee white space (`coffee-white-space/`) is a static deck.gl 9.1 page (deck.gl and h3-js vendored, MIT/Apache-2.0) with a bundled basemap (no tiles, no keys). The analysis ran in Wherobots Cloud; the SQL, notebook and method are in `coffee-white-space/method/`.
 
 Brand white-space studies (`white-space/`) reuse the coffee pipeline as recipes: one shared deck.gl app in `white-space/_lib/`, one `data.js` per brand. They are independent public-data studies and are not affiliated with the brands. See `white-space/README.md`.
+
+## License
+
+All rights reserved, Pensador Solutions LLC. The code and maps here are published to view, not to reuse. Third-party libraries and data keep their own licenses and credits. See `LICENSE`.
