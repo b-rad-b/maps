@@ -37,7 +37,6 @@ p{margin:0 0 12px;max-width:62ch}
 ol.feats{padding-left:0;list-style:none;margin:12px 0;display:grid;gap:6px}
 ol.feats li{display:flex;gap:10px;align-items:baseline}
 ol.feats b{font-family:var(--mono);min-width:22px;height:22px;border-radius:50%;background:var(--pin);color:#1f1a10;display:inline-grid;place-items:center;font-size:12px}
-.plan-slot{border:1px dashed var(--rule);padding:14px;font-size:15px;color:var(--muted);margin:10px 0;background:var(--panel)}
 cite{font-style:italic}
 footer.credits{border-top:1px solid var(--rule);padding-block:24px;font-size:14px;color:var(--muted)}
 footer.credits h3{font-family:var(--display);font-size:16px;margin:0 0 6px;color:var(--ink)}
@@ -132,13 +131,13 @@ a{color:var(--accent)}
       <h2>Was it already known? Yes: this is Pixoy</h2>
       <p>The site was missing from the digital site atlas at this spot, and that gap was tempting. But the atlas point for many Chenes sites is off by kilometres. So before telling anyone, I went to the published record.</p>
       <p>E. Wyllys Andrews V's 1984 survey describes a hilltop site in the same stretch of hill country as this lidar group. Eric von Euw drew its plan in 1977 for the <cite>Corpus of Maya Hieroglyphic Inscriptions</cite>. His plan matches the lidar building for building, down to the round structure, his Structure 17.</p>
-      <div class="plan-slot">Von Euw's 1977 plan of Pixoy goes here once the Peabody Museum gives permission to show it. Until then: <cite>Corpus of Maya Hieroglyphic Inscriptions</cite>, vol. 4, part 1, Pixoy.</div>
+      <p class="note">Von Euw's plan is not reproduced here. It is published in the <cite>Corpus of Maya Hieroglyphic Inscriptions</cite>, vol. 4, part 1 (Peabody Museum, Harvard University, 1977).</p>
       <p><b>The lesson:</b> lidar is very good at showing that something is there, and very bad at telling you whether anyone found it first. Every candidate now gets a literature check (Andrews' reports, the Corpus, regional surveys) before it is called new. I withdrew this one from the list of possible discoveries the same day.</p>
     </section>
 
     <footer class="credits">
       <h3>About this map</h3>
-      <p><b>Data:</b> NASA Goddard G-LiHT airborne lidar (2013): canopy height, bare-earth terrain, local relief (≈30 m window) and sky-view factor at 1 m, built by me from the public point clouds.</p>
+      <p><b>Data:</b> NASA Goddard G-LiHT airborne lidar (2013): canopy height, bare-earth terrain, local relief (≈30 m window) and sky-view factor at 1 m, processed from the public point clouds with Python scripts written with Claude (Anthropic).</p>
       <p><b>Sources:</b> Andrews, E. W. V (1984), survey of Chenes sites; von Euw, E. (1977), <cite>Corpus of Maya Hieroglyphic Inscriptions</cite> 4(1), Peabody Museum, Harvard.</p>
       <p><b>Grid:</b> local metres, north up, real coordinates withheld. 3D heights raised 1.5×; the scale bar is true at the centre of the view.</p>
       <p><b>Colors:</b> canopy in a yellow-green ramp; local relief in a purple-orange ramp that stays readable with red-green color blindness.</p>
