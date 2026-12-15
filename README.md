@@ -12,7 +12,7 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `protomaps-southern-arizona/` | Protomaps / PMTiles + MapLibre GL JS (self-hosted basemap, no key) | Live |
 | `trail/` | MapLibre GL JS + PMTiles PWA (Senda: offline trail map, hike log, desert planner) | Live |
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |
-| `white-space/optimyze/`, `the-joint/`, `sprouts/` | Wherobots + deck.gl (brand recipes) | Live |
+| `white-space/optimyze/`, `the-joint/`, `sprouts/`, `eegees/` | Wherobots + deck.gl (brand recipes) | Live |
 | Drive-thru coffee site selection | CARTO Builder | Building |
 | Change Watch | ArcGIS Online / Experience Builder | Next |
 | Beaver survey planning map | Felt | Planned |
