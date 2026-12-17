@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart Coherence Trainer</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Private heart rate variability trainer for a Bluetooth chest strap. Data stays on the device. Not a medical device.">
+<style>
+:root{
+  --bg:#f6f5f2; --panel:#ffffff; --ink:#1d2228; --muted:#5c6670; --line:#dcdfe3;
+  --accent:#1f6fb2; --accent-soft:#d6e6f4; --warn:#b85c00;
+  --lo:#8a96a3; --mid:#e69f00; --hi:#0072b2; /* Okabe-Ito: colorblind-safe */
+  --hr:#cc4c02; --breath:#0072b2;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121518; --panel:#1b2025; --ink:#e8ebee; --muted:#9aa5b0; --line:#2c333a;
+    --accent:#56b4e9; --accent-soft:#1d3346; --warn:#f0a35e;
+    --lo:#7d8894; --mid:#f0b429; --hi:#56b4e9; --hr:#f28e2b; --breath:#56b4e9;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121518; --panel:#1b2025; --ink:#e8ebee; --muted:#9aa5b0; --line:#2c333a;
+  --accent:#56b4e9; --accent-soft:#1d3346; --warn:#f0a35e;
+  --lo:#7d8894; --mid:#f0b429; --hi:#56b4e9; --hr:#f28e2b; --breath:#56b4e9;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.35rem;margin:0 0 2px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:.92rem}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+button,select{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#0b1620}}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.status{font-size:.9rem;color:var(--muted);margin-left:auto;min-width:0}
+.status b{color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+.pacer{display:flex;flex-direction:column;align-items:center;gap:10px}
+.pacer svg{width:100%;max-width:300px;height:auto}
+.cue{font-size:1.25rem;font-weight:600;min-height:1.6em}
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.9rem;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media (max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:.75rem;color:var(--muted)}
+.stat .v{font-size:1.6rem;font-weight:650;font-variant-numeric:tabular-nums}
+.stat .u{font-size:.8rem;color:var(--muted);margin-left:2px}
+.lvl{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:600;color:#fff}
+canvas{width:100%;display:block}
+.legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.sw{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px}
+.zone{display:flex;height:14px;border-radius:7px;overflow:hidden;margin-top:6px;background:var(--line)}
+.zone div{height:100%}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-weight:600}
+.note{font-size:.82rem;color:var(--muted)}
+.warn{color:var(--warn)}
+details{margin-top:16px}
+.tone{width:100%;max-width:380px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.9rem;text-align:left}
+.tone-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tone-on{display:flex;align-items:center;gap:6px}
+.tone-vol{margin:8px 0 6px;color:var(--muted);flex-wrap:nowrap}
+.tone-vol input{flex:1;min-width:0;accent-color:var(--accent)}
+.tone select{max-width:100%}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto;scrollbar-width:thin}
+.tabs button{white-space:nowrap;flex:none}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.prof{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
+.prof input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:9em}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--muted);font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.maf-hr{font-size:clamp(4rem,16vw,8rem);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
+.maf-cue{text-align:center;font-size:1.4rem;font-weight:650;min-height:1.6em;margin-top:6px}
+.maf-box{border-radius:12px;padding:18px 12px;border:3px solid var(--line);transition:border-color .3s,background .3s}
+.maf-box.under{border-color:var(--lo)}
+.maf-box.in{border-color:var(--hi);background:var(--accent-soft)}
+.maf-box.over{border-color:var(--hr);background:color-mix(in srgb,var(--hr) 14%,transparent)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:.9rem}
+.form label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.form input,.form select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+.big{font-size:1.15rem;color:var(--ink)}
+summary{cursor:pointer;font-weight:600}
+.log{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:180px;overflow:auto;white-space:pre-wrap}
+.row2{margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Heart Coherence Trainer</h1>
+  <p class="sub">Coherence breathing, resonance testing, morning readiness, MAF walks, 4x4 intervals and breath training from any standard Bluetooth heart rate strap (Polar H10 recommended). Runs in Chrome on Windows or ChromeOS. Nothing leaves this device.</p>
+
+  <div class="bar">
+    <button id="btnConnect" class="primary">Connect sensor</button>
+    <button id="btnDemo">Try demo</button>
+    <button id="btnStart" disabled>Start session</button>
+    <button id="btnStop" disabled>Stop</button>
+    <span class="status" id="status">Not connected</span>
+  </div>
+  <div class="prof" style="margin:-6px 0 14px">
+    <label for="profSel">Person</label> <select id="profSel"></select>
+    <span id="profEdit" hidden><input id="profName" maxlength="24" placeholder="Name" aria-label="Name"> <button id="profSave">Save</button> <button id="profCancel">Cancel</button></span>
+  </div>
+  <p id="btWarn" class="note warn" hidden></p>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabCoh" aria-selected="true">Coherence</button>
+    <button role="tab" id="tabRes" aria-selected="false">Resonance</button>
+    <button role="tab" id="tabMorn" aria-selected="false">Morning</button>
+    <button role="tab" id="tabMaf" aria-selected="false">MAF walk</button>
+    <button role="tab" id="tabInt" aria-selected="false">4x4</button>
+    <button role="tab" id="tabBreath" aria-selected="false">Breath</button>
+    <button role="tab" id="tabTrends" aria-selected="false">Trends</button>
+  </div>
+
+  <div id="modeCoh">
+  <div class="grid">
+    <section class="card pacer" aria-label="Breathing pacer">
+      <h2>Breathing pacer</h2>
+      <svg viewBox="0 0 200 200" role="img" aria-label="Circle grows on inhale and shrinks on exhale">
+        <circle cx="100" cy="100" r="92" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <circle id="ball" cx="100" cy="100" r="40" fill="var(--accent-soft)" stroke="var(--breath)" stroke-width="3"/>
+      </svg>
+      <div class="cue" id="cue" aria-live="polite">Ready</div>
+      <div class="controls">
+        <label>Rate
+          <select id="rate">
+            <option value="4.5">4.5 / min</option>
+            <option value="5">5 / min</option>
+            <option value="5.5">5.5 / min</option>
+            <option value="6" selected>6 / min</option>
+            <option value="6.5">6.5 / min</option>
+            <option value="7">7 / min</option>
+          </select>
+        </label>
+        <label>Ratio
+          <select id="ratio">
+            <option value="0.5" selected>In = Out</option>
+            <option value="0.4">In 4 : Out 6</option>
+          </select>
+        </label>
+        <label>Length
+          <select id="length">
+            <option value="180">3 min</option>
+            <option value="300" selected>5 min</option>
+            <option value="600">10 min</option>
+            <option value="900">15 min</option>
+            <option value="0">Open</option>
+          </select>
+        </label>
+        <button id="btnPacer">Pacer only</button>
+      </div>
+      <div class="tone" aria-label="Background tone">
+        <div class="tone-row">
+          <b>Background tone</b>
+          <label class="tone-on"><input type="checkbox" id="toneOn"> On</label>
+          <select id="toneType" aria-label="Tone type">
+            <option value="theta6">Theta 6 Hz (drowsy, deep calm)</option>
+            <option value="alpha10">Alpha 10 Hz (relaxed, alert)</option>
+          </select>
+        </div>
+        <div class="tone-row tone-vol"><label for="toneVol">Volume</label> <input type="range" id="toneVol" min="0" max="100" value="20"> <span id="toneVolTxt">20%</span></div>
+        <div class="note" id="toneNote">Headphones needed. It plays while the pacer runs: a 200 Hz tone in the left ear and a slightly higher one in the right. An optional calming sound; research doesn't show it "tunes" brainwaves. Each session logs whether it was on.</div>
+      </div>
+      <p class="note">Breathe softly through the nose. The pacer works with or without a sensor.</p>
+    </section>
+
+    <section class="card" aria-label="Live readings">
+      <h2>Live</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">Heart rate</div><div class="v"><span id="vHr">--</span><span class="u">bpm</span></div></div>
+        <div class="stat"><div class="k">Coherence</div><div class="v"><span id="vCoh">--</span></div><span id="vLvl" class="lvl" hidden></span></div>
+        <div class="stat"><div class="k">RMSSD (60 s)</div><div class="v"><span id="vRmssd">--</span><span class="u">ms</span></div></div>
+        <div class="stat"><div class="k">Session</div><div class="v"><span id="vTime">0:00</span></div></div>
+      </div>
+      <canvas id="chart" height="220" aria-label="Heart rate over the last 90 seconds"></canvas>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--hr)"></span>Beat-to-beat heart rate</span>
+        <span><span class="sw" style="background:var(--breath)"></span>Pacer (inhale up)</span>
+        <span>Smooth waves that rise and fall with the pacer = coherence</span>
+      </div>
+      <div style="margin-top:12px">
+        <div class="note">Time in each zone this session</div>
+        <div class="zone" id="zoneBar" aria-label="Time in low, medium and high coherence"></div>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--lo)"></span>Low <span id="zLo">0%</span></span>
+          <span><span class="sw" style="background:var(--mid)"></span>Medium <span id="zMid">0%</span></span>
+          <span><span class="sw" style="background:var(--hi)"></span>High <span id="zHi">0%</span></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card row2" aria-label="Session history">
+    <h2>History</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Date</th><th>Length</th><th>Pace</th><th>Avg coherence</th><th>High zone</th><th>RMSSD start → end</th><th>Avg HR</th><th>Tone</th><th></th></tr></thead>
+      <tbody id="hist"><tr><td colspan="9" class="note">No sessions yet.</td></tr></tbody>
+    </table>
+    </div>
+    <p class="note" id="toneCmp" style="margin:10px 0 0"></p>
+    <div class="bar" style="margin-top:10px;margin-bottom:0">
+      <button id="btnCsv" disabled>Download last session (CSV)</button>
+      <button id="btnClear">Clear history</button>
+    </div>
+  </section>
+  </div>
+
+  <div id="modeMaf" hidden>
+    <section class="card" aria-label="MAF settings">
+      <h2>Your MAF heart rate (180 formula)</h2>
+      <div class="form">
+        <label>Age <input id="mAge" type="number" min="14" max="90" value="39"></label>
+        <label>Adjustment
+          <select id="mAdj">
+            <option value="-10">−10: recovering from major illness or surgery, or on regular medication</option>
+            <option value="-5" selected>−5: just starting, injured, inconsistent training, or 2+ colds a year / allergies / asthma</option>
+            <option value="0">0: training 2+ years consistently with none of the above</option>
+            <option value="5">+5: 2+ years of steady progress, competing, no injuries</option>
+          </select>
+        </label>
+        <label>Zone width
+          <select id="mWidth">
+            <option value="10" selected>MAF − 10 to MAF (standard)</option>
+            <option value="5">MAF − 5 to MAF (tight)</option>
+          </select>
+        </label>
+        <label>Alerts
+          <select id="mAlert">
+            <option value="beep" selected>Beeps</option>
+            <option value="voice">Spoken ("Slow down")</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+      </div>
+      <p class="big" id="mZoneTxt" style="margin:12px 0 0"></p>
+      <p class="note">MAF (Maffetone) heart rate is your top <b>aerobic</b> limit, roughly your aerobic threshold. It sits well below the anaerobic (lactate) threshold on purpose. Stay at or just under it.</p>
+    </section>
+
+    <div class="grid row2">
+      <section class="card" aria-label="Live workout heart rate">
+        <h2>Now</h2>
+        <div class="maf-box" id="mBox">
+          <div class="maf-hr" id="mHr">--</div>
+          <div class="maf-cue" id="mCue" aria-live="polite">Connect sensor or try demo</div>
+        </div>
+        <div class="bar" style="margin:14px 0 0;justify-content:center">
+          <button id="mStart" class="primary" disabled>Start workout</button>
+          <button id="mStop" disabled>Stop</button>
+          <button id="mTest" type="button">Test sound</button>
+        </div>
+      </section>
+      <section class="card" aria-label="Workout stats">
+        <h2>Workout</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Time</div><div class="v"><span id="mTime">0:00</span></div></div>
+          <div class="stat"><div class="k">In zone</div><div class="v"><span id="mIn">--</span></div></div>
+          <div class="stat"><div class="k">Avg HR</div><div class="v"><span id="mAvg">--</span></div></div>
+          <div class="stat"><div class="k">Over MAF</div><div class="v"><span id="mOver">0:00</span></div></div>
+        </div>
+        <canvas id="mChart" height="200" aria-label="Heart rate this workout with MAF zone band"></canvas>
+        <div class="legend">
+          <span><span class="sw" style="background:var(--hr)"></span>Heart rate</span>
+          <span><span class="sw" style="background:var(--hi);height:8px;opacity:.35"></span>MAF zone</span>
+        </div>
+        <div class="form" style="margin-top:12px">
+          <label>Treadmill speed (mph) <input id="mSpeed" type="number" step="0.1" min="0" placeholder="e.g. 2.5"></label>
+          <label>Incline (%) <input id="mIncl" type="number" step="0.5" min="0" placeholder="e.g. 12"></label>
+        </div>
+        <p class="note">Log speed and incline at the end. Going faster or steeper at the same heart rate over weeks is the MAF progress test.</p>
+      </section>
+    </div>
+
+    <section class="card row2" aria-label="Workout history">
+      <h2>Workout history</h2>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Date</th><th>Length</th><th>MAF</th><th>Avg HR</th><th>In zone</th><th>Over</th><th>Speed / incline</th><th></th></tr></thead>
+        <tbody id="mHist"><tr><td colspan="8" class="note">No workouts yet.</td></tr></tbody>
+      </table>
+      </div>
+    </section>
+  </div>
+
+
+
+  <div id="modeRes" hidden>
+    <div class="grid">
+      <section class="card pacer" aria-label="Resonance test pacer">
+        <h2>Resonance rate finder</h2>
+        <svg viewBox="0 0 200 200" role="img" aria-label="Circle grows on inhale and shrinks on exhale">
+          <circle cx="100" cy="100" r="92" fill="none" stroke="var(--line)" stroke-width="2"/>
+          <circle id="rBall" cx="100" cy="100" r="40" fill="var(--accent-soft)" stroke="var(--breath)" stroke-width="3"/>
+        </svg>
+        <div class="cue" id="rCue" aria-live="polite">Ready</div>
+        <div class="note" id="rStage" style="text-align:center">6 stages of 2 minutes, from 7 down to 4.5 breaths a minute. 12 minutes total.</div>
+        <div class="bar" style="margin:0;justify-content:center">
+          <button id="rStart" class="primary" disabled>Start test</button>
+          <button id="rStop" disabled>Stop</button>
+        </div>
+        <p class="note">Sit upright and still. Follow the circle with easy nose breaths, no bigger than normal. If you feel lightheaded, breathe more gently. Best done rested and before coffee.</p>
+      </section>
+      <section class="card" aria-label="Resonance results">
+        <h2>Results</h2>
+        <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="stat"><div class="k">Heart rate</div><div class="v"><span id="rHr">--</span><span class="u">bpm</span></div></div>
+          <div class="stat"><div class="k">Your best pace so far</div><div class="v"><span id="rBest">--</span><span class="u">/ min</span></div></div>
+        </div>
+        <div id="rTable"><p class="note">No test yet. Each stage is scored by how far your heart rate swings up and down with each breath. The pace with the biggest swing is your resonance rate.</p></div>
+        <div class="bar" style="margin:12px 0 0"><button id="rUse" hidden></button></div>
+        <p class="note" id="rNote"></p>
+      </section>
+    </div>
+    <section class="card row2"><h2>Past tests</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Best pace</th><th>Swing at best</th><th>Runner-up</th><th></th></tr></thead><tbody id="rHist"></tbody></table></div></section>
+  </div>
+
+  <div id="modeMorn" hidden>
+    <div class="grid">
+      <section class="card" aria-label="Morning reading">
+        <h2>Morning readiness check</h2>
+        <div class="maf-box" id="nBox">
+          <div class="maf-hr" id="nBig">--</div>
+          <div class="maf-cue" id="nCue" aria-live="polite">Connect sensor or try demo</div>
+        </div>
+        <div class="bar" style="margin:14px 0 0;justify-content:center">
+          <button id="nStart" class="primary" disabled>Start 2-minute reading</button>
+          <button id="nStop" disabled>Cancel</button>
+        </div>
+        <p class="note">Do it right after waking, before coffee, in the same position every day (lying or sitting). Stay still and breathe naturally. The first 30 seconds settle and are not counted.</p>
+      </section>
+      <section class="card" aria-label="Readiness result">
+        <h2>Today</h2>
+        <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="stat"><div class="k">HRV (RMSSD)</div><div class="v"><span id="nRm">--</span><span class="u">ms</span></div></div>
+          <div class="stat"><div class="k">Resting HR</div><div class="v"><span id="nHr">--</span><span class="u">bpm</span></div></div>
+          <div class="stat"><div class="k">Your normal HRV</div><div class="v" style="font-size:1.15rem;padding-top:.45rem"><span id="nBase">--</span></div></div>
+        </div>
+        <p class="big" id="nVerdict" style="margin:0 0 10px">No reading yet today.</p>
+        <canvas id="nChart" height="180" aria-label="Morning HRV over the last 30 readings"></canvas>
+        <div class="legend"><span><span class="sw" style="background:var(--hr)"></span>Morning RMSSD</span><span><span class="sw" style="background:var(--hi);height:8px;opacity:.35"></span>Your normal range</span></div>
+      </section>
+    </div>
+    <section class="card row2"><h2>Readings</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>RMSSD</th><th>Resting HR</th><th>Verdict</th><th>Beats dropped</th><th></th></tr></thead><tbody id="nHist"></tbody></table></div></section>
+  </div>
+
+  <div id="modeInt" hidden>
+    <section class="card" aria-label="Interval settings">
+      <h2>4x4 intervals</h2>
+      <div class="form">
+        <label>Max heart rate (bpm) <input id="iMax" type="number" min="120" max="220"></label>
+        <label>Warm-up (min) <input id="iWarm" type="number" min="0" step="0.5" value="10"></label>
+        <label>Rounds <input id="iRounds" type="number" min="1" max="8" value="4"></label>
+        <label>Hard (min) <input id="iWork" type="number" min="0.5" step="0.5" value="4"></label>
+        <label>Easy (min) <input id="iRec" type="number" min="0.5" step="0.5" value="3"></label>
+        <label>Cool-down (min) <input id="iCool" type="number" min="0" step="0.5" value="5"></label>
+        <label>Alerts <select id="iAlert"><option value="beep">Beeps</option><option value="voice">Spoken</option><option value="off">Off</option></select></label>
+      </div>
+      <p class="big" id="iZoneTxt" style="margin:12px 0 0"></p>
+      <p class="note">The max heart rate starts as an estimate from your age (208 − 0.7 × age), which can be off by 10 beats or more either way. If you know your real max from a hard effort, type it in. In the hard parts, aim to reach the target zone by about the second minute and breathe hard but stay in control.</p>
+    </section>
+    <div class="grid row2">
+      <section class="card" aria-label="Interval now">
+        <h2>Now</h2>
+        <div class="maf-box" id="iBox">
+          <div class="maf-cue" id="iPhase">Ready</div>
+          <div class="maf-hr" id="iHr">--</div>
+          <div class="maf-cue" id="iCue" aria-live="polite">Connect sensor or try demo</div>
+        </div>
+        <div class="bar" style="margin:14px 0 0;justify-content:center">
+          <button id="iStart" class="primary" disabled>Start workout</button>
+          <button id="iStop" disabled>Stop</button>
+        </div>
+      </section>
+      <section class="card" aria-label="Interval stats">
+        <h2>Workout</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Round</div><div class="v"><span id="iRound">--</span></div></div>
+          <div class="stat"><div class="k">Peak HR</div><div class="v"><span id="iPeak">--</span></div></div>
+          <div class="stat"><div class="k">Time in hard zone</div><div class="v"><span id="iIn">0:00</span></div></div>
+          <div class="stat"><div class="k">Last 1-min recovery</div><div class="v"><span id="iHrr">--</span><span class="u">bpm</span></div></div>
+        </div>
+        <canvas id="iChart" height="200" aria-label="Heart rate through the interval workout"></canvas>
+        <div class="legend"><span><span class="sw" style="background:var(--hr)"></span>Heart rate</span><span><span class="sw" style="background:var(--mid);height:8px;opacity:.4"></span>Hard rounds</span><span><span class="sw" style="background:var(--hi);height:8px;opacity:.35"></span>Hard target zone</span></div>
+        <div class="form" style="margin-top:12px">
+          <label>Hard speed (mph) <input id="iSpeed" type="number" step="0.1" min="0" placeholder="e.g. 3.2"></label>
+          <label>Incline (%) <input id="iIncl" type="number" step="0.5" min="0" placeholder="e.g. 15"></label>
+        </div>
+      </section>
+    </div>
+    <section class="card row2"><h2>Interval history</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Rounds</th><th>Avg peak HR</th><th>In hard zone</th><th>Avg 1-min recovery</th><th>Speed / incline</th><th></th></tr></thead><tbody id="iHist"></tbody></table></div>
+    <p class="note" style="margin:10px 0 0">1-minute recovery is how many beats your heart rate falls in the first minute after a hard round. A bigger drop over the weeks is a sign of better fitness.</p></section>
+  </div>
+
+  <div id="modeBreath" hidden>
+    <div class="grid">
+      <section class="card" aria-label="BOLT score">
+        <h2>BOLT score</h2>
+        <div class="maf-box" id="bBox">
+          <div class="maf-hr" id="bTime">0.0</div>
+          <div class="maf-cue" id="bCue">seconds</div>
+        </div>
+        <div class="bar" style="margin:14px 0 0;justify-content:center">
+          <button id="bBtn" class="primary">Start hold</button>
+        </div>
+        <p class="note">Sit and rest for a few minutes first. Take a normal breath in and a normal breath out through your nose, pinch your nose, and press Start. Press Stop at the <b>first clear urge to breathe</b>, not your limit. Your next breath in should be calm. Best measured right after waking.</p>
+        <p class="note" id="bLast"></p>
+      </section>
+      <section class="card" aria-label="Breath hold walk">
+        <h2>Breath-hold walk</h2>
+        <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <div class="stat"><div class="k">Holds</div><div class="v"><span id="wN">0</span></div></div>
+          <div class="stat"><div class="k">This hold</div><div class="v"><span id="wT">0.0</span><span class="u">s</span></div></div>
+          <div class="stat"><div class="k">Heart rate</div><div class="v"><span id="wHr">--</span></div></div>
+        </div>
+        <div class="bar" style="margin:0;justify-content:center">
+          <button id="wBtn" class="primary">Start hold</button>
+          <button id="wEnd" disabled>Finish and save</button>
+        </div>
+        <div class="form" style="margin-top:12px"><label>Most steps in one hold (optional) <input id="wSteps" type="number" min="0" placeholder="e.g. 40"></label></div>
+        <p class="note" id="wList"></p>
+        <p class="note">Walk, breathe out normally, press Start hold and hold after the exhale. Press again when you breathe. Recover with nose breathing for about a minute between holds. Works without a sensor. <b>Safety:</b> stop if you feel dizzy, never do holds in water or while driving, and go easier when fasted.</p>
+      </section>
+    </div>
+    <section class="card row2"><h2>Breath log</h2><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Type</th><th>Result</th><th>Details</th><th></th></tr></thead><tbody id="bHist"></tbody></table></div></section>
+  </div>
+
+  <div id="modeTrends" hidden>
+    <section class="card">
+      <h2>This week</h2>
+      <div class="stats" id="tTiles"></div>
+    </section>
+    <div class="tgrid row2">
+      <section class="card"><h2>Morning HRV (RMSSD, ms)</h2><canvas id="tMorn" height="170"></canvas></section>
+      <section class="card"><h2>Coherence per session</h2><canvas id="tCoh" height="170"></canvas></section>
+      <section class="card"><h2>BOLT score (seconds)</h2><canvas id="tBolt" height="170"></canvas></section>
+      <section class="card"><h2>MAF walk work rate (METs)</h2><canvas id="tMaf" height="170"></canvas><p class="note" style="margin:6px 0 0">Speed and incline combined with the ACSM walking formula. Rising at the same heart rate means a stronger aerobic base. Only valid if you don't hold the handrails.</p></section>
+      <section class="card"><h2>4x4: 1-minute recovery (bpm)</h2><canvas id="tHrr" height="170"></canvas></section>
+      <section class="card"><h2>Resonance pace (breaths / min)</h2><canvas id="tRes" height="170"></canvas></section>
+    </div>
+    <section class="card row2">
+      <h2>Backup</h2>
+      <p class="note">Your history lives only in this browser on this computer. Download a backup now and then, and use Restore to move it to another computer.</p>
+      <div class="bar" style="margin:0"><button id="tBackup">Download backup</button><button id="tRestoreBtn">Restore from backup</button><input type="file" id="tRestore" accept="application/json,.json" hidden><span class="note" id="tMsg"></span></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>Pairing test and raw data</summary>
+    <p class="note">Click <b>Connect sensor</b>, pick your strap in the Chrome list, and wait 10 seconds. This log should show heart rate and RR intervals (time between beats, in ms). If RR stays empty, the sensor only sends heart rate and coherence can't be computed.</p>
+    <div class="log" id="log"></div>
+  </details>
+
+  <details>
+    <summary>How the numbers work</summary>
+    <p class="note"><b>Coherence</b> follows HeartMath's published method: the last 64 seconds of beat-to-beat intervals are resampled at 4 Hz, detrended and windowed, then run through an FFT. The tallest peak between 0.04 and 0.26 Hz is found, the power within ±0.015 Hz of it is the peak power, and coherence = peak power ÷ (total power 0.0033 to 0.4 Hz − peak power). Zones: low under 0.5, medium 0.5 to 2, high above 2. This is an independent re-creation, so numbers will not match the Inner Balance app exactly. Updates every 5 seconds once 60 seconds of data exist.</p>
+    <p class="note"><b>RMSSD</b> is the root mean square of successive differences between beats over the last 60 seconds, a standard short-term HRV measure. Higher during calm breathing is typical.</p>
+    <p class="note"><b>Background tone:</b> two sine tones, 200 Hz in the left ear and 206 Hz (theta) or 210 Hz (alpha) in the right. The 6 or 10 Hz "beat" is created by your hearing, so it only exists with headphones. Evidence that this shifts brainwaves or HRV is small and mixed, so treat it as a calming sound. A session is logged as Theta, Alpha or Off; if you switch it during a session it is logged as Mixed and left out of the comparison. The with/without comparison is your own informal log, not a controlled test: time of day, sleep and practice all affect it too.</p>
+    <p class="note"><b>Cleaning:</b> beats shorter than 300 ms or longer than 2000 ms, or more than 25% off the recent median, are treated as artifacts and dropped. The log counts them. If three such beats in a row agree with each other, the app accepts the new level, so a real jump after a signal gap can't lock it out.</p>
+    <p class="note"><b>Resonance finder:</b> six 2-minute stages at 7, 6.5, 6, 5.5, 5 and 4.5 breaths a minute. The first 30 seconds of each stage are ignored. The score is the average gap between your highest and lowest heart rate within each breath, and the pace with the biggest swing wins. The clinical protocol (Lehrer) uses longer stages and several visits, so repeat the test on three days before trusting the answer.</p>
+    <p class="note"><b>Morning readiness:</b> 30 seconds to settle, then 2 minutes of RMSSD and average heart rate. Your normal range is the average of the natural log of RMSSD over your earlier readings from the last 30 days, plus or minus one standard deviation, and it needs 5 readings first. Below the range means go easy. Pairs of beats around a dropped artifact are left out, and a reading with more than 5% dropped beats is marked noisy. Position, alcohol, illness and a late meal all move this number, so read it as one input, not a ruling.</p>
+    <p class="note"><b>4x4:</b> hard zone is 85 to 95% of the max heart rate you enter. One-minute recovery is your heart rate at the end of a hard round minus your heart rate 60 seconds later. Timers use the clock, so they stay right if you switch tabs, but beeps only play while this tab is in front.</p>
+    <p class="note"><b>MAF work rate:</b> METs = (3.5 + 0.1 × speed + 1.8 × speed × grade) ÷ 3.5, with speed in metres per minute (ACSM walking equation, intended for about 1.9 to 3.7 mph).</p>
+    <p class="note">This is a training tool, not a medical device.</p>
+  </details>
+</main>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+// Profiles: the first profile uses plain keys, others get a prefix
+const PROF=(()=>{ let list=["Me"], cur=0; try{ const l=JSON.parse(localStorage.getItem("coherence.profiles")); if(Array.isArray(l)&&l.length) list=l; cur=Math.min(list.length-1, Math.max(0, +localStorage.getItem("coherence.profile")||0)); }catch(e){} return {list,cur}; })();
+const LS={ k:k=>PROF.cur? `p${PROF.cur}.${k}` : k, get(k){ return localStorage.getItem(this.k(k)); }, set(k,v){ localStorage.setItem(this.k(k),v); } };
+const logEl = $("log");
+function log(msg){ const t=new Date().toLocaleTimeString(); logEl.textContent = `${t}  ${msg}\n` + logEl.textContent.slice(0,8000); }
+
+// ---------- State ----------
+let device=null, demoTimer=null, connected=false;
+let beats=[];          // {t: seconds since source start, rr: ms}
+let srcT0=null;        // performance.now() at first beat
+let lastHr=null, artifactCount=0;
+let session=null;      // {start, rate, samples:[...], cohSeries:[]}
+let pacerOn=false, pacerT0=0;
+let lastCohCalc=0, currentCoh=null;
+
+// ---------- Bluetooth ----------
+const hasBt = !!(navigator.bluetooth);
+if(!hasBt){
+  $("btWarn").hidden=false;
+  $("btWarn").textContent = /iPhone|iPad/.test(navigator.userAgent)
+    ? "Safari and Chrome on iPhone and iPad can't connect to Bluetooth sensors. The pacer, breath log and demo still work here. For the sensor, use Chrome on your PC or Chromebook."
+    : "This browser can't connect to Bluetooth sensors. Use Chrome or Edge on Windows or ChromeOS. The pacer and demo still work.";
+  $("btnConnect").disabled=true;
+}
+
+$("btnConnect").onclick = async () => {
+  try{
+    stopDemo();
+    setStatus("Choose your sensor…");
+    device = await navigator.bluetooth.requestDevice({ filters:[{services:["heart_rate"]}] });
+    device.addEventListener("gattserverdisconnected", onDisconnect);
+    log(`Selected: ${device.name || "(unnamed)"}`);
+    await connectGatt();
+  }catch(e){
+    log("Connect cancelled or failed: " + e.message);
+    setStatus("Not connected");
+  }
+};
+
+async function connectGatt(){
+  setStatus(`Connecting to ${device.name||"sensor"}…`);
+  const server = await device.gatt.connect();
+  const svc = await server.getPrimaryService("heart_rate");
+  const ch = await svc.getCharacteristic("heart_rate_measurement");
+  ch.addEventListener("characteristicvaluechanged", e => onHrm(e.target.value));
+  await ch.startNotifications();
+  connected=true; resetBeats();
+  setStatus(`<b>${esc(device.name||"Sensor")}</b> connected`, true);
+  $("btnStart").disabled=false;
+  log("Notifications started. Waiting for beats…");
+}
+
+async function onDisconnect(){
+  connected=false;
+  log("Sensor disconnected. Retrying…");
+  setStatus("Disconnected, retrying…");
+  for(let i=0;i<5;i++){
+    await new Promise(r=>setTimeout(r, 1000*(i+1)));
+    try{ await connectGatt(); log("Reconnected."); return; }catch(e){}
+  }
+  setStatus("Disconnected. Click Connect sensor.");
+}
+
+// Parse Heart Rate Measurement (Bluetooth SIG 0x2A37)
+function onHrm(dv){
+  const flags = dv.getUint8(0);
+  let i=1;
+  const hr16 = flags & 0x01;
+  const hr = hr16 ? dv.getUint16(i,true) : dv.getUint8(i); i += hr16?2:1;
+  const contact = (flags & 0x06)===0x04 ? "no contact" : ((flags&0x06)===0x06 ? "contact ok" : "");
+  if(flags & 0x08) i+=2; // energy expended
+  const rrs=[];
+  if(flags & 0x10){ while(i+1 < dv.byteLength){ rrs.push(dv.getUint16(i,true)*1000/1024); i+=2; } }
+  lastHr = hr;
+  log(`HR ${hr}${contact?" ("+contact+")":""}  RR ${rrs.length? rrs.map(r=>r.toFixed(0)).join(", ")+" ms" : "none"}`);
+  rrs.forEach(addBeat);
+  if(!rrs.length && contact==="no contact") setStatus("Sensor has no skin contact. Wet the strap electrodes.");
+}
+
+// ---------- Beats + cleaning ----------
+function resetBeats(){ beats=[]; srcT0=null; artifactCount=0; currentCoh=null; }
+function nowS(){ return performance.now()/1000; }
+let beatClock=0, rejRun=[];
+function addBeat(rr){
+  if(srcT0===null){ srcT0=nowS(); beatClock=0; }
+  beatClock += rr/1000;
+  let tail=beats.slice(-5); const ri=tail.map(b=>!!b.reset).lastIndexOf(true); if(ri>=0) tail=tail.slice(ri);
+  const recent = tail.map(b=>b.rr).sort((a,b)=>a-b);
+  const med = recent.length ? recent[Math.floor(recent.length/2)] : rr;
+  const outOfRange = rr<300 || rr>2000, offMedian = recent.length>=3 && Math.abs(rr-med)/med>0.25;
+  // Three off-median beats in a row that agree with each other are a real change (for example after a signal gap), not artifacts
+  if(offMedian && !outOfRange){ rejRun.push(rr); if(rejRun.length>3) rejRun.shift(); } else rejRun=[];
+  const settled = rejRun.length===3 && Math.max(...rejRun)/Math.min(...rejRun)<1.25;
+  if(settled) rejRun=[];
+  const bad = outOfRange || (offMedian && !settled);
+  if(bad){ artifactCount++; log(`Artifact dropped: ${rr.toFixed(0)} ms (total ${artifactCount})`); return; }
+  beats.push(settled? {t:beatClock, rr, reset:true} : {t:beatClock, rr});
+  if(beats.length>2000) beats.splice(0, beats.length-2000);
+  $("vHr").textContent = Math.round(60000/rr);
+  if(session) session.samples.push({t:+(nowS()-session.t0).toFixed(3), rr:+rr.toFixed(1), hr:lastHr});
+}
+
+// ---------- Analysis ----------
+function rmssd(windowS){
+  if(beats.length<10) return null;
+  const tEnd=beats[beats.length-1].t;
+  const w=beats.filter(b=>b.t>=tEnd-windowS);
+  if(w.length<10) return null;
+  let s=0; for(let k=1;k<w.length;k++){ const d=w[k].rr-w[k-1].rr; s+=d*d; }
+  return Math.sqrt(s/(w.length-1));
+}
+
+function fft(re, im){ // in-place radix-2
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){ let bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit; if(i<j){ [re[i],re[j]]=[re[j],re[i]]; [im[i],im[j]]=[im[j],im[i]]; } }
+  for(let len=2;len<=n;len<<=1){
+    const ang=-2*Math.PI/len, wr=Math.cos(ang), wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){ let cr=1, ci=0;
+      for(let k=0;k<len/2;k++){ const a=i+k, b=a+len/2;
+        const tr=re[b]*cr-im[b]*ci, ti=re[b]*ci+im[b]*cr;
+        re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti;
+        const ncr=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=ncr; } } }
+}
+
+function coherence(){
+  if(beats.length<30) return null;
+  const tEnd=beats[beats.length-1].t, W=64, fs=4;
+  if(tEnd - beats[0].t < 60) return null;
+  const tStart=tEnd-W;
+  const w=beats.filter(b=>b.t>=tStart-2);
+  // resample RR (ms) at 4 Hz by linear interpolation
+  const N=W*fs, x=new Float64Array(N);
+  let j=0;
+  for(let k=0;k<N;k++){
+    const t=tStart+k/fs;
+    while(j<w.length-2 && w[j+1].t<t) j++;
+    const a=w[j], b=w[j+1]||a;
+    const f = b.t===a.t?0:Math.min(1,Math.max(0,(t-a.t)/(b.t-a.t)));
+    x[k]=a.rr+(b.rr-a.rr)*f;
+  }
+  // linear detrend
+  let sx=0,sy=0,sxx=0,sxy=0;
+  for(let k=0;k<N;k++){ sx+=k; sy+=x[k]; sxx+=k*k; sxy+=k*x[k]; }
+  const slope=(N*sxy-sx*sy)/(N*sxx-sx*sx), icpt=(sy-slope*sx)/N;
+  const M=1024, re=new Float64Array(M), im=new Float64Array(M);
+  for(let k=0;k<N;k++){ const h=0.5-0.5*Math.cos(2*Math.PI*k/(N-1)); re[k]=(x[k]-(slope*k+icpt))*h; }
+  fft(re,im);
+  const df=fs/M, P=new Float64Array(M/2);
+  for(let k=0;k<M/2;k++) P[k]=re[k]*re[k]+im[k]*im[k];
+  const bin=f=>Math.round(f/df);
+  let pk=bin(0.04); for(let k=bin(0.04);k<=bin(0.26);k++) if(P[k]>P[pk]) pk=k;
+  let peak=0; for(let k=bin(pk*df-0.015);k<=bin(pk*df+0.015);k++) peak+=P[k];
+  let tot=0; for(let k=bin(0.0033);k<=bin(0.4);k++) tot+=P[k];
+  const rest=tot-peak;
+  if(rest<=0) return null;
+  return {ratio:peak/rest, peakHz:pk*df};
+}
+
+function level(c){ return c==null?null : c<0.5?"lo" : c<2?"mid" : "hi"; }
+const LVL={lo:["Low","var(--lo)"],mid:["Medium","var(--mid)"],hi:["High","var(--hi)"]};
+
+// ---------- Pacer ----------
+function pacerPhase(t){ // returns {inhale:bool, frac:0..1 lung fill}
+  const period=60/parseFloat($("rate").value), inF=parseFloat($("ratio").value);
+  const p=((t-pacerT0)%period+period)%period/period;
+  if(p<inF){ const u=p/inF; return {inhale:true, fill:0.5-0.5*Math.cos(Math.PI*u), left:Math.ceil((inF-p)*period)}; }
+  const u=(p-inF)/(1-inF); return {inhale:false, fill:0.5+0.5*Math.cos(Math.PI*u), left:Math.ceil((1-p)*period)};
+}
+$("btnPacer").onclick=()=>{
+  pacerOn=!pacerOn; pacerT0=nowS();
+  $("btnPacer").textContent=pacerOn?"Stop pacer":"Pacer only";
+  if(!pacerOn){ $("cue").textContent="Ready"; $("ball").setAttribute("r",40); }
+};
+["rate","ratio"].forEach(id=>$(id).onchange=()=>{ pacerT0=nowS(); if(session) session.rate=$("rate").value; });
+
+// ---------- Session ----------
+let wakeLock=null;
+$("btnStart").onclick=async()=>{
+  session={t0:nowS(), date:new Date(), rate:$("rate").value, samples:[], cohSeries:[], rmStart:null, tone:toneState()};
+  pacerOn=true; pacerT0=nowS(); $("btnPacer").textContent="Stop pacer";
+  $("btnStart").disabled=true; $("btnStop").disabled=false;
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){}
+  log("Session started.");
+};
+$("btnStop").onclick=()=>endSession();
+function endSession(){
+  if(!session) return;
+  const dur=nowS()-session.t0;
+  const cs=session.cohSeries.map(c=>c.v);
+  const avg=cs.length? cs.reduce((a,b)=>a+b,0)/cs.length : null;
+  const hiPct=cs.length? cs.filter(v=>v>=2).length/cs.length : null;
+  const hrs=session.samples.map(s=>60000/s.rr);
+  const rec={date:session.date.toISOString(), dur:Math.round(dur), rate:session.rate,
+    avgCoh:avg, hiPct, tone:session.tone, rmStart:session.rmStart, rmEnd:rmssd(60),
+    avgHr: hrs.length? hrs.reduce((a,b)=>a+b,0)/hrs.length : null, beats:session.samples.length};
+  lastSession={...session, rec};
+  if(session.samples.length>0){ const h=loadHist(); h.unshift(rec); saveHist(h.slice(0,200)); }
+  renderHist();
+  $("btnCsv").disabled = !session.samples.length;
+  session=null; pacerOn=false; $("btnPacer").textContent="Pacer only"; $("cue").textContent="Session saved";
+  $("btnStart").disabled=!(connected||demoTimer); $("btnStop").disabled=true;
+  try{ wakeLock?.release(); }catch(e){}
+  log(`Session ended: ${fmtDur(dur)}, avg coherence ${avg!=null?avg.toFixed(2):"n/a"}.`);
+}
+let lastSession=null;
+
+// ---------- History ----------
+const KEY="coherence.history.v1";
+function loadHist(){ try{ return JSON.parse(LS.get(KEY))||[]; }catch(e){ return []; } }
+function saveHist(h){ try{ LS.set(KEY, JSON.stringify(h)); }catch(e){} }
+function renderHist(){
+  const h=loadHist(), tb=$("hist");
+  renderToneCmp(h);
+  if(!h.length){ tb.innerHTML='<tr><td colspan="9" class="note">No sessions yet.</td></tr>'; return; }
+  tb.innerHTML = h.map((r,i)=>`<tr><td>${new Date(r.date).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</td>
+    <td>${fmtDur(r.dur)}</td><td>${r.rate}/min</td><td>${r.avgCoh!=null?r.avgCoh.toFixed(2):"--"}</td>
+    <td>${r.hiPct!=null?Math.round(r.hiPct*100)+"%":"--"}</td>
+    <td>${r.rmStart!=null?Math.round(r.rmStart):"--"} → ${r.rmEnd!=null?Math.round(r.rmEnd):"--"} ms</td>
+    <td>${r.avgHr!=null?Math.round(r.avgHr):"--"}</td><td>${TONE_LABEL[r.tone||"off"]||"Off"}</td>
+    <td><button data-del="${i}" aria-label="Delete session">✕</button></td></tr>`).join("");
+  tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ const h2=loadHist(); h2.splice(+b.dataset.del,1); saveHist(h2); renderHist(); });
+}
+$("btnClear").onclick=()=>{ if(loadHist().length){ saveHist([]); renderHist(); } };
+$("btnCsv").onclick=()=>{
+  if(!lastSession) return;
+  const cohAt=t=>{ let v=""; for(const c of lastSession.cohSeries){ if(c.t<=t) v=c.v.toFixed(3); } return v; };
+  const rows=["seconds,rr_ms,hr_beat_bpm,sensor_hr_bpm,coherence,tone"].concat(
+    lastSession.samples.map(s=>`${s.t},${s.rr},${(60000/s.rr).toFixed(1)},${s.hr??""},${cohAt(s.t)},${lastSession.tone||"off"}`));
+  const blob=new Blob([rows.join("\n")],{type:"text/csv"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download=`coherence-${lastSession.date.toISOString().slice(0,16).replace(/[:T]/g,"-")}.csv`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
+
+// ---------- Demo source ----------
+$("btnDemo").onclick=()=>{
+  if(demoTimer){ stopDemo(); return; }
+  if(device?.gatt?.connected) device.gatt.disconnect();
+  resetBeats(); connected=false;
+  let t=0, nextBeat=0;
+  const start=nowS();
+  demoTimer=setInterval(()=>{
+    const el=nowS()-start;
+    while(t<el){
+      // simulated RSA: coherence grows over the first ~2 minutes, locked to the pacer
+      const ramp=Math.min(1,el/120), br=parseFloat($("rate").value)/60;
+      const ph = pacerOn ? pacerPhase(nowS()).fill-0.5 : Math.sin(2*Math.PI*br*t)/2;
+      const chaos = Math.sin(2*Math.PI*0.11*t+1.3)*25+Math.sin(2*Math.PI*0.31*t)*18;
+      let rr = 900 + ph*2*(30+90*ramp) + chaos*(1-ramp*0.85) + (Math.random()-0.5)*18;
+      if(mode==="maf"){ // simulated walk: warm-up, then drift above and below the zone
+        const top=mafTop(), hrSim = Math.min(top-4, 85+el*0.8) + (el>60? 9*Math.sin(2*Math.PI*(el-60)/70) : 0) + (Math.random()-0.5)*2;
+        rr = 60000/hrSim;
+      }
+      if(mode==="int") rr = 60000/intSimHr();
+      if(mode==="res") rr = 900 + ph*2*120*Math.max(0.2, 1-0.35*Math.abs(parseFloat($("rate").value)-5.5)) + (Math.random()-0.5)*14;
+      t += rr/1000; lastHr=Math.round(60000/rr); addBeat(rr);
+    }
+  },250);
+  $("btnDemo").textContent="Stop demo";
+  setStatus("<b>Demo</b> running (simulated beats)", true);
+  $("btnStart").disabled=!!session; log("Demo started: simulated heartbeats.");
+};
+function stopDemo(){
+  if(!demoTimer) return;
+  clearInterval(demoTimer); demoTimer=null; $("btnDemo").textContent="Try demo";
+  if(session) endSession();
+  if(wk) endWorkout();
+  setStatus("Not connected"); $("btnStart").disabled=true; log("Demo stopped.");
+}
+
+// ---------- UI loop ----------
+const cv=$("chart"), ctx=cv.getContext("2d");
+function css(v){ return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function setStatus(html){ $("status").innerHTML=html; }
+function esc(s){ return s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function fmtDur(s){ s=Math.round(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
+
+function draw(){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=220;
+  if(cv.width!==Math.round(W*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const span=90, padL=34, padB=18, pw=W-padL-6, ph=H-padB-6;
+  const tEnd = beats.length? beats[beats.length-1].t : 0;
+  const w=beats.filter(b=>b.t>=tEnd-span);
+  let lo=55, hi=85;
+  if(w.length){ const hrs=w.map(b=>60000/b.rr); lo=Math.floor(Math.min(...hrs)/5)*5-5; hi=Math.ceil(Math.max(...hrs)/5)*5+5; }
+  const X=t=>padL+pw*(1-(tEnd-t)/span), Y=v=>6+ph*(1-(v-lo)/(hi-lo));
+  ctx.font="11px system-ui"; ctx.fillStyle=css("--muted"); ctx.strokeStyle=css("--line"); ctx.lineWidth=1;
+  for(let v=lo; v<=hi; v+=5){ if((hi-lo)>40 && v%10) continue; ctx.beginPath(); ctx.moveTo(padL,Y(v)); ctx.lineTo(W-6,Y(v)); ctx.stroke(); ctx.fillText(v, 4, Y(v)+4); }
+  for(let s=0;s<=span;s+=30){ const x=padL+pw*(1-s/span); ctx.fillText(s? `-${s}s`:"now", x-(s?14:22), H-3); }
+  // pacer trace
+  if(pacerOn){
+    ctx.strokeStyle=css("--breath"); ctx.globalAlpha=.35; ctx.lineWidth=2; ctx.beginPath();
+    const n=nowS();
+    for(let k=0;k<=pw;k+=2){ const tt=n-span*(1-k/pw); const f=pacerPhase(tt).fill; const y=Y(lo+(hi-lo)*(0.2+0.6*f)); k?ctx.lineTo(padL+k,y):ctx.moveTo(padL+k,y); }
+    ctx.stroke(); ctx.globalAlpha=1;
+  }
+  if(w.length>1){
+    ctx.strokeStyle=css("--hr"); ctx.lineWidth=2.2; ctx.lineJoin="round"; ctx.beginPath();
+    w.forEach((b,k)=>{ const x=X(b.t), y=Y(60000/b.rr); k?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.stroke();
+  } else {
+    ctx.fillStyle=css("--muted"); ctx.font="13px system-ui"; ctx.fillText("Waiting for heartbeats…", padL+10, H/2);
+  }
+}
+
+function tick(){
+  const n=nowS();
+  if(pacerOn){
+    const p=pacerPhase(n);
+    $("ball").setAttribute("r", (34+56*p.fill).toFixed(1));
+    $("cue").textContent = `${p.inhale?"Breathe in":"Breathe out"}  ${p.left}`;
+  }
+  if(session){
+    const el=n-session.t0; $("vTime").textContent=fmtDur(el);
+    const len=+$("length").value; if(len && el>=len) endSession();
+  }
+  if(n-lastCohCalc>=5){
+    lastCohCalc=n;
+    const r=rmssd(60); $("vRmssd").textContent = r!=null? Math.round(r) : "--";
+    const c=coherence(); currentCoh=c;
+    if(c){
+      $("vCoh").textContent=c.ratio.toFixed(1);
+      const L=LVL[level(c.ratio)]; const el=$("vLvl"); el.hidden=false; el.textContent=L[0]; el.style.background=L[1];
+      if(session){ session.cohSeries.push({t:n-session.t0, v:c.ratio}); if(session.rmStart==null) session.rmStart=r; }
+    } else { $("vCoh").textContent="--"; $("vLvl").hidden=true; }
+    if(session && session.rmStart==null && r!=null && n-session.t0>55) session.rmStart=r;
+    const cs=(session?session.cohSeries:lastSession?.cohSeries)||[];
+    const tot=cs.length||1, lo=cs.filter(c=>c.v<0.5).length, hi=cs.filter(c=>c.v>=2).length, mid=cs.length-lo-hi;
+    $("zoneBar").innerHTML = cs.length? `<div style="width:${lo/tot*100}%;background:var(--lo)"></div><div style="width:${mid/tot*100}%;background:var(--mid)"></div><div style="width:${hi/tot*100}%;background:var(--hi)"></div>` : "";
+    $("zLo").textContent=Math.round(lo/tot*100)+"%"; $("zMid").textContent=Math.round(mid/tot*100)+"%"; $("zHi").textContent=Math.round(hi/tot*100)+"%";
+  }
+  toneSync();
+  mafTick(n); if(mode==="coh") draw();
+  featTick(n);
+  requestAnimationFrame(tick);
+}
+
+// ---------- MAF workout mode ----------
+let mode="coh";
+const MODES={coh:"Coh",res:"Res",morn:"Morn",maf:"Maf",int:"Int",breath:"Breath",trends:"Trends"};
+function setMode(m){
+  if(!MODES[m]) m="coh";
+  mode=m;
+  for(const k in MODES){ $("mode"+MODES[k]).hidden = k!==m; $("tab"+MODES[k]).setAttribute("aria-selected", k===m); }
+  $("btnStart").hidden = $("btnStop").hidden = m!=="coh";
+  try{ LS.set("coherence.mode", m); }catch(e){}
+  onMode(m);
+}
+for(const k in MODES) $("tab"+MODES[k]).onclick=()=>setMode(k);
+const MKEY="coherence.maf.settings.v1", MHKEY="coherence.maf.history.v1";
+try{ const st=JSON.parse(LS.get(MKEY)||"{}"); ["mAge","mAdj","mWidth","mAlert"].forEach(k=>{ if(st[k]!=null) $(k).value=st[k]; }); }catch(e){}
+function mafTop(){ return 180 - (+$("mAge").value||39) + (+$("mAdj").value); }
+function mafLow(){ return mafTop() - (+$("mWidth").value); }
+function updZone(){
+  $("mZoneTxt").innerHTML = `MAF = 180 − ${+$("mAge").value||"?"} ${+$("mAdj").value>=0?"+":"−"} ${Math.abs(+$("mAdj").value)} = <b>${mafTop()} bpm</b>. Target zone: <b>${mafLow()}–${mafTop()} bpm</b>.`;
+  try{ LS.set(MKEY, JSON.stringify(Object.fromEntries(["mAge","mAdj","mWidth","mAlert"].map(k=>[k,$(k).value])))); }catch(e){}
+}
+["mAge","mAdj","mWidth","mAlert"].forEach(k=>$(k).addEventListener("input",updZone)); updZone();
+
+let actx=null;
+function beep(freqs){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    let t=actx.currentTime;
+    freqs.forEach(f=>{ const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; o.type="sine";
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.35,t+0.02); g.gain.linearRampToValueAtTime(0,t+0.18);
+      o.connect(g).connect(actx.destination); o.start(t); o.stop(t+0.2); t+=0.25; });
+  }catch(e){}
+}
+function say(txt){ try{ speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(txt)); }catch(e){} }
+function alertUser(kind){
+  const m=$("mAlert").value; if(m==="off") return;
+  if(m==="voice") say(kind==="over"?"Slow down":kind==="under"?"A little faster":"In the zone");
+  else beep(kind==="over"?[880,880,880]:kind==="under"?[440]:[660]);
+}
+$("mTest").onclick=()=>{ alertUser("over"); };
+
+let wk=null; // workout
+let hrBuf=[]; // {t, hr} recent for smoothing
+let zoneState=null, zoneSince=0, lastAlert=0;
+function curHr(n){
+  if(!beats.length || srcT0===null) return null;
+  hrBuf = hrBuf.filter(x=>n-x.t<=5);
+  if(!hrBuf.length) return null;
+  return hrBuf.reduce((a,b)=>a+b.hr,0)/hrBuf.length;
+}
+const _addBeat = addBeat;
+addBeat = function(rr){ const before=artifactCount; _addBeat(rr); if(artifactCount===before) hrBuf.push({t:nowS(), hr:60000/rr}); };
+
+$("mStart").onclick=async()=>{
+  wk={t0:nowS(), date:new Date(), top:mafTop(), low:mafLow(), series:[], inS:0, overS:0, underS:0, lastT:nowS()};
+  $("mStart").disabled=true; $("mStop").disabled=false; zoneState=null;
+  beep([660]); // unlocks audio on user gesture
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){}
+  log(`Workout started. Zone ${wk.low}–${wk.top}.`);
+};
+$("mStop").onclick=()=>endWorkout();
+function endWorkout(){
+  if(!wk) return;
+  const dur=nowS()-wk.t0, hrs=wk.series.map(x=>x.hr);
+  const rec={date:wk.date.toISOString(), dur:Math.round(dur), top:wk.top, low:wk.low,
+    avg: hrs.length? hrs.reduce((a,b)=>a+b,0)/hrs.length : null,
+    inPct: (wk.inS+wk.overS+wk.underS)? wk.inS/(wk.inS+wk.overS+wk.underS) : null, overS:Math.round(wk.overS),
+    speed:$("mSpeed").value, incl:$("mIncl").value};
+  if(hrs.length){ const h=loadM(); h.unshift(rec); saveM(h.slice(0,300)); }
+  renderM(); wk=null; $("mStop").disabled=true;
+  try{ wakeLock?.release(); }catch(e){}
+  log(`Workout ended: ${fmtDur(dur)}.`);
+}
+function loadM(){ try{ return JSON.parse(LS.get(MHKEY))||[]; }catch(e){ return []; } }
+function saveM(h){ try{ LS.set(MHKEY, JSON.stringify(h)); }catch(e){} }
+function renderM(){
+  const h=loadM(), tb=$("mHist");
+  if(!h.length){ tb.innerHTML='<tr><td colspan="8" class="note">No workouts yet.</td></tr>'; return; }
+  tb.innerHTML=h.map((r,i)=>`<tr><td>${new Date(r.date).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</td>
+    <td>${fmtDur(r.dur)}</td><td>${r.low}–${r.top}</td><td>${r.avg!=null?Math.round(r.avg):"--"}</td>
+    <td>${r.inPct!=null?Math.round(r.inPct*100)+"%":"--"}</td><td>${fmtDur(r.overS)}</td>
+    <td>${r.speed?esc(String(r.speed))+" mph":"--"} / ${r.incl?esc(String(r.incl))+"%":"--"}</td>
+    <td><button data-mdel="${i}" aria-label="Delete workout">✕</button></td></tr>`).join("");
+  tb.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{ const h2=loadM(); h2.splice(+b.dataset.mdel,1); saveM(h2); renderM(); });
+}
+renderM();
+
+const mcv=$("mChart"), mctx=mcv.getContext("2d");
+function mafTick(n){
+  const live = connected || !!demoTimer;
+  if(!wk) $("mStart").disabled = !live;
+  const hr=curHr(n), top=wk?wk.top:mafTop(), low=wk?wk.low:mafLow();
+  const box=$("mBox");
+  if(hr==null){ $("mHr").textContent="--"; box.className="maf-box"; $("mCue").textContent= live?"Waiting for heartbeats…":"Connect sensor or try demo"; }
+  else{
+    const r=Math.round(hr); $("mHr").textContent=r;
+    const st = r>top?"over": r<low?"under":"in";
+    box.className="maf-box "+st;
+    $("mCue").textContent = st==="over"?`Slow down (${r-top} over)`: st==="under"?`Under zone, pick it up a little`:`In zone`;
+    if(wk){
+      const dt=Math.min(2, n-wk.lastT); wk.lastT=n;
+      if(st==="in") wk.inS+=dt; else if(st==="over") wk.overS+=dt; else wk.underS+=dt;
+      if(!wk.series.length || n-wk.t0-wk.series[wk.series.length-1].t>=1) wk.series.push({t:n-wk.t0, hr});
+      // alerts: over → after 3 s, repeat every 15 s; under → only after warm-up (5 min), after 20 s, repeat every 60 s
+      if(st!==zoneState){ zoneState=st; zoneSince=n; }
+      const held=n-zoneSince, since=n-lastAlert, el=n-wk.t0;
+      if(st==="over" && held>=3 && since>=15){ alertUser("over"); lastAlert=n; }
+      else if(st==="under" && el>300 && held>=20 && since>=60){ alertUser("under"); lastAlert=n; }
+    }
+  }
+  if(wk){
+    const el=n-wk.t0, tot=wk.inS+wk.overS+wk.underS;
+    $("mTime").textContent=fmtDur(el); $("mIn").textContent= tot? Math.round(wk.inS/tot*100)+"%":"--";
+    $("mOver").textContent=fmtDur(wk.overS);
+    const hs=wk.series.map(x=>x.hr); $("mAvg").textContent = hs.length? Math.round(hs.reduce((a,b)=>a+b,0)/hs.length):"--";
+  }
+  // chart
+  const dpr=window.devicePixelRatio||1, W=mcv.clientWidth, H=200;
+  if(!W) return;
+  if(mcv.width!==Math.round(W*dpr)){ mcv.width=Math.round(W*dpr); mcv.height=Math.round(H*dpr); }
+  mctx.setTransform(dpr,0,0,dpr,0,0); mctx.clearRect(0,0,W,H);
+  const ser = wk? wk.series : [];
+  const span=Math.max(300, ser.length? ser[ser.length-1].t : 0);
+  const padL=34,padB=18,pw=W-padL-6,ph=H-padB-6;
+  let lo=Math.min(low-20, ...ser.map(x=>x.hr)), hi=Math.max(top+15, ...ser.map(x=>x.hr));
+  lo=Math.floor(lo/10)*10; hi=Math.ceil(hi/10)*10;
+  const X=t=>padL+pw*t/span, Y=v=>6+ph*(1-(v-lo)/(hi-lo));
+  mctx.fillStyle=css("--hi"); mctx.globalAlpha=.18; mctx.fillRect(padL,Y(top),pw,Y(low)-Y(top)); mctx.globalAlpha=1;
+  mctx.font="11px system-ui"; mctx.fillStyle=css("--muted"); mctx.strokeStyle=css("--line"); mctx.lineWidth=1;
+  for(let v=lo;v<=hi;v+=10){ mctx.beginPath(); mctx.moveTo(padL,Y(v)); mctx.lineTo(W-6,Y(v)); mctx.stroke(); mctx.fillText(v,4,Y(v)+4); }
+  const stepM = span>1800?10:5;
+  for(let m=0;m*60<=span;m+=stepM){ const lab=m+"m", tw=mctx.measureText(lab).width; mctx.fillText(lab, Math.min(X(m*60)-(m?tw/2:0), W-tw-2), H-3); }
+  mctx.strokeStyle=css("--hi"); mctx.setLineDash([4,3]); mctx.beginPath(); mctx.moveTo(padL,Y(top)); mctx.lineTo(W-6,Y(top)); mctx.stroke(); mctx.setLineDash([]);
+  mctx.fillStyle=css("--hi"); mctx.fillText("MAF "+top, W-56, Y(top)-4);
+  if(ser.length>1){ mctx.strokeStyle=css("--hr"); mctx.lineWidth=2.2; mctx.lineJoin="round"; mctx.beginPath();
+    ser.forEach((x,k)=>{ k?mctx.lineTo(X(x.t),Y(x.hr)):mctx.moveTo(X(x.t),Y(x.hr)); }); mctx.stroke(); }
+  else { mctx.fillStyle=css("--muted"); mctx.font="13px system-ui"; mctx.fillText(wk?"Waiting for heartbeats…":"Start a workout to chart it", padL+10, H/2); }
+}
+
+// ---------- Background tone (binaural) ----------
+const TONE={theta6:6, alpha10:10}, TONE_LABEL={off:"Off", theta6:"Theta 6", alpha10:"Alpha 10", mixed:"Mixed"};
+const TKEY="coherence.tone.v1", CARRIER=200;
+let toneNodes=null;
+try{ const st=JSON.parse(LS.get(TKEY)||"{}"); if(TONE[st.type]) $("toneType").value=st.type; if(st.vol!=null) $("toneVol").value=st.vol; }catch(e){}
+function toneState(){ return $("toneOn").checked ? $("toneType").value : "off"; }
+function toneGain(){ return (+$("toneVol").value/100)*0.25; } // capped well below full scale
+function toneStart(){
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended") actx.resume();
+    const t=actx.currentTime, master=actx.createGain();
+    master.gain.setValueAtTime(0,t); master.gain.linearRampToValueAtTime(toneGain(), t+1.5);
+    master.connect(actx.destination);
+    const mk=(freq,pan)=>{ const o=actx.createOscillator(), p=actx.createStereoPanner(); o.type="sine"; o.frequency.value=freq; p.pan.value=pan; o.connect(p).connect(master); o.start(); return o; };
+    const type=$("toneType").value;
+    toneNodes={master, type, oscs:[mk(CARRIER,-1), mk(CARRIER+TONE[type],1)]};
+  }catch(e){ log("Tone could not start: "+e.message); toneNodes=null; $("toneOn").checked=false; }
+}
+function toneStop(){
+  if(!toneNodes) return;
+  const n=toneNodes, t=actx.currentTime; toneNodes=null;
+  try{ n.master.gain.cancelScheduledValues(t); n.master.gain.setValueAtTime(n.master.gain.value,t); n.master.gain.linearRampToValueAtTime(0,t+0.8);
+    n.oscs.forEach(o=>o.stop(t+0.9)); setTimeout(()=>{ try{ n.master.disconnect(); }catch(e){} },1200); }catch(e){}
+}
+function toneSync(){ // plays only while the pacer runs and the box is ticked
+  const want = pacerOn && $("toneOn").checked && mode==="coh";
+  if(want && toneNodes && toneNodes.type!==$("toneType").value) toneStop();
+  if(want && !toneNodes) toneStart(); else if(!want && toneNodes) toneStop();
+  if(session && session.tone!==toneState()) session.tone="mixed";
+}
+function toneSave(){ try{ LS.set(TKEY, JSON.stringify({type:$("toneType").value, vol:$("toneVol").value})); }catch(e){} }
+$("toneOn").onchange=toneSync;
+$("toneType").onchange=()=>{ toneSave(); toneSync(); };
+$("toneVol").oninput=()=>{ $("toneVolTxt").textContent=$("toneVol").value+"%"; toneSave();
+  if(toneNodes){ const t=actx.currentTime; toneNodes.master.gain.cancelScheduledValues(t); toneNodes.master.gain.setTargetAtTime(toneGain(), t, 0.05); } };
+$("toneVolTxt").textContent=$("toneVol").value+"%";
+function renderToneCmp(h){
+  const ok=h.filter(r=>r.avgCoh!=null && r.tone!=="mixed");
+  const on=ok.filter(r=>TONE[r.tone]), off=ok.filter(r=>!TONE[r.tone]);
+  const el=$("toneCmp"), NEED=5;
+  if(!on.length){ el.textContent=""; return; }
+  const mean=(a,f)=>a.reduce((x,r)=>x+f(r),0)/a.length;
+  if(on.length<NEED || off.length<NEED){ el.textContent=`Tone comparison appears after ${NEED} scored sessions each way (with tone: ${on.length}, without: ${off.length}).`; return; }
+  el.innerHTML=`<b>With tone vs without</b> (${on.length} vs ${off.length} sessions): avg coherence ${mean(on,r=>r.avgCoh).toFixed(2)} vs ${mean(off,r=>r.avgCoh).toFixed(2)}, high zone ${Math.round(mean(on,r=>r.hiPct||0)*100)}% vs ${Math.round(mean(off,r=>r.hiPct||0)*100)}%. Informal log, not a controlled test.`;
+}
+
+// ====================== v3 features ======================
+const J={get(k){ try{ return JSON.parse(LS.get(k))||[]; }catch(e){ return []; } }, set(k,v){ try{ LS.set(k, JSON.stringify(v)); }catch(e){} }};
+const K={res:"coherence.res.v1", morn:"coherence.morning.v1", int:"coherence.int.v1", intSet:"coherence.int.settings.v1", breath:"coherence.breath.v1"};
+const fmtDate=d=>new Date(d).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const isLive=()=>connected||!!demoTimer;
+function delButtons(tb, key, after){ tb.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{ const h=J.get(key); h.splice(+b.dataset.x,1); J.set(key,h); after(); }); }
+const emptyRow=(n,t)=>`<tr><td colspan="${n}" class="note">${t}</td></tr>`;
+
+// Wall-clock beat log with gap flags (a gap = an artifact was dropped just before this beat)
+let rrLog=[], rrGap=false, dropLog=[];
+const _addBeat2 = addBeat;
+addBeat = function(rr){ const before=artifactCount; _addBeat2(rr); const w=nowS();
+  if(artifactCount===before){ rrLog.push({w, rr, gap:rrGap}); rrGap=false; if(rrLog.length>6000) rrLog.splice(0,1000); }
+  else { rrGap=true; dropLog.push(w); if(dropLog.length>2000) dropLog.splice(0,500); } };
+const winBeats=(a,b)=>rrLog.filter(x=>x.w>=a && x.w<=b);
+function rmssdOf(arr){ let s=0,c=0; for(let k=1;k<arr.length;k++){ if(arr[k].gap) continue; const d=arr[k].rr-arr[k-1].rr; s+=d*d; c++; } return c>=20? Math.sqrt(s/c) : null; }
+function phaseBeeps(kind, alertSel){ const m=$(alertSel).value; if(m==="off") return;
+  if(m==="voice") say(kind); else beep(kind==="Hard"?[660,660,990]:kind==="Done"?[660,880,1100]:[660,440]); }
+
+// ---------- Resonance rate finder ----------
+const R_RATES=[7,6.5,6,5.5,5,4.5], R_STAGE=120, R_SETTLE=30;
+let rt=null;
+function resScore(a,b,rate){
+  const per=60/rate, w=winBeats(a,b), sw=[];
+  for(let t=a; t+per<=b+0.01; t+=per){ const c=w.filter(x=>x.w>=t && x.w<t+per).map(x=>60000/x.rr); if(c.length>=3) sw.push(Math.max(...c)-Math.min(...c)); }
+  return {rate, swing: sw.length>=4? mean(sw) : null, rmssd: rmssdOf(w), cycles: sw.length};
+}
+$("rStart").onclick=async()=>{
+  if(session) endSession();
+  rt={t0:nowS(), date:new Date(), stage:-1, results:[]};
+  $("rStart").disabled=true; $("rStop").disabled=false; $("rUse").hidden=true; $("rNote").textContent="";
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){}
+  log("Resonance test started.");
+};
+$("rStop").onclick=()=>resEnd(false);
+function resEnd(done){
+  if(!rt) return;
+  pacerOn=false; $("btnPacer").textContent="Pacer only"; $("rCue").textContent= done?"Test complete":"Stopped"; $("rBall").setAttribute("r",40);
+  $("rStop").disabled=true; $("rStage").textContent= done?"All 6 stages done.":"Test stopped early, nothing saved.";
+  if(done){ const ok=rt.results.filter(r=>r.swing!=null);
+    if(ok.length>=4){ const h=J.get(K.res); h.unshift({date:rt.date.toISOString(), results:rt.results}); J.set(K.res,h.slice(0,100)); beep([660,880,1100]); }
+    else $("rStage").textContent="Not enough clean heartbeats to score this test. Check the strap and try again.";
+  }
+  rt=null; try{ wakeLock?.release(); }catch(e){}
+  renderRes();
+}
+function resRank(results){ return results.filter(r=>r.swing!=null).slice().sort((a,b)=>b.swing-a.swing); }
+function renderResTable(results, live){
+  const ok=resRank(results), top=ok[0], mx=top?top.swing:1;
+  if(!results.length){ return; }
+  $("rTable").innerHTML=`<table><thead><tr><th>Pace</th><th>Heart rate swing</th><th></th><th>RMSSD</th></tr></thead><tbody>`+
+    results.map(r=>`<tr><td>${r.rate}/min</td><td style="width:45%"><div class="zone" style="margin:0"><div style="width:${r.swing!=null?Math.max(3,r.swing/mx*100):0}%;background:${top&&r===top&&!live?"var(--hi)":"var(--lo)"}"></div></div></td><td>${r.swing!=null?r.swing.toFixed(1)+" bpm":"too noisy"}</td><td>${r.rmssd!=null?Math.round(r.rmssd)+" ms":"--"}</td></tr>`).join("")+`</tbody></table>`;
+}
+function renderRes(){
+  const h=J.get(K.res), tb=$("rHist");
+  $("rStart").disabled = !!rt || !isLive();
+  if(!h.length){ tb.innerHTML=emptyRow(5,"No tests yet."); $("rBest").textContent="--"; return; }
+  const last=h[0], rk=resRank(last.results), top=rk[0], second=rk[1];
+  if(!rt){ renderResTable(last.results,false);
+    $("rBest").textContent=top.rate;
+    $("rUse").hidden=false; $("rUse").textContent=`Set my pacer to ${top.rate} / min`;
+    $("rUse").onclick=()=>{ $("rate").value=String(top.rate); pacerT0=nowS(); $("rNote").textContent=`Pacer set to ${top.rate} breaths a minute on the Coherence tab.`; };
+    const close= second && second.swing>=top.swing*0.9;
+    const tops=h.slice(0,3).map(x=>resRank(x.results)[0].rate);
+    $("rNote").textContent = (close? `Close call: ${second.rate}/min scored within 10% of ${top.rate}/min. `:"") +
+      (h.length<3? `Repeat on ${3-h.length} more day${h.length===2?"":"s"} to confirm; one test can be thrown off by a restless minute.` :
+        `Your last three tests picked ${tops.join(", ")} per minute.`) + " This is a short version of the clinical protocol.";
+  }
+  tb.innerHTML=h.map((x,i)=>{ const r=resRank(x.results); return `<tr><td>${fmtDate(x.date)}</td><td>${r[0].rate}/min</td><td>${r[0].swing.toFixed(1)} bpm</td><td>${r[1]?r[1].rate+"/min ("+r[1].swing.toFixed(1)+")":"--"}</td><td><button data-x="${i}" aria-label="Delete test">✕</button></td></tr>`; }).join("");
+  delButtons(tb,K.res,renderRes);
+}
+function resTick(n){
+  const hr=curHr(n); $("rHr").textContent= hr!=null?Math.round(hr):"--";
+  if(!rt){ $("rStart").disabled=!isLive(); return; }
+  const el=n-rt.t0, st=Math.min(R_RATES.length, Math.floor(el/R_STAGE));
+  if(st!==rt.stage){
+    if(rt.stage>=0){ const a=rt.t0+rt.stage*R_STAGE; rt.results.push(resScore(a+R_SETTLE, a+R_STAGE, R_RATES[rt.stage])); renderResTable(rt.results,true); }
+    if(st>=R_RATES.length){ resEnd(true); return; }
+    rt.stage=st; $("rate").value=String(R_RATES[st]); pacerOn=true; pacerT0=n; beep([660]);
+  }
+  const p=pacerPhase(n); $("rBall").setAttribute("r",(34+56*p.fill).toFixed(1));
+  $("rCue").textContent=`${p.inhale?"Breathe in":"Breathe out"}  ${p.left}`;
+  $("rStage").textContent=`Stage ${st+1} of ${R_RATES.length}: ${R_RATES[st]} breaths a minute. ${fmtDur(R_STAGE-(el-st*R_STAGE))} left in this stage, ${fmtDur(R_RATES.length*R_STAGE-el)} in total.`;
+}
+
+// ---------- Morning readiness ----------
+const N_SETTLE=30, N_MEAS=120;
+let mr=null;
+function mornBaseline(h, beforeIso){
+  const t=new Date(beforeIso).getTime(), prior=h.filter(x=>{ const d=new Date(x.date).getTime(); return d<t && t-d<30*864e5; });
+  if(prior.length<5) return {n:prior.length};
+  const ln=prior.map(x=>Math.log(x.rmssd)), m=mean(ln), sd=Math.max(0.05, Math.sqrt(mean(ln.map(v=>(v-m)**2))));
+  return {n:prior.length, m, sd, lo:Math.exp(m-sd), hi:Math.exp(m+sd), hr:mean(prior.map(x=>x.hr))};
+}
+function mornVerdict(x, b){
+  if(b.m==null) return {k:"base", t:`Building your baseline: reading ${b.n+1} of 5. Train as planned.`};
+  const z=(Math.log(x.rmssd)-b.m)/b.sd, hrUp=x.hr-b.hr>=5;
+  if(z<-1) return {k:"low", t:`Below your normal range${hrUp?", and resting heart rate is up "+Math.round(x.hr-b.hr)+" bpm":""}. Go easy today: Zone 2 or rest, skip the 4x4.`};
+  if(z>1.5) return {k:"high", t:"Well above your normal range. Usually fine, but a big jump can also follow a very hard day. Train as planned and notice how you feel."};
+  return {k:"ok", t:`Within your normal range${hrUp?", though resting heart rate is up "+Math.round(x.hr-b.hr)+" bpm":""}. Train as planned.`};
+}
+const VLBL={base:"Baseline",low:"Go easy",high:"High",ok:"Normal",noisy:"Noisy"};
+$("nStart").onclick=async()=>{ mr={t0:nowS(), date:new Date()}; $("nStart").disabled=true; $("nStop").disabled=false; beep([660]);
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){} };
+$("nStop").onclick=()=>{ mr=null; $("nStop").disabled=true; $("nCue").textContent="Cancelled"; $("nBig").textContent="--"; $("nBox").className="maf-box"; try{ wakeLock?.release(); }catch(e){} };
+function mornFinish(){
+  const a=mr.t0+N_SETTLE, b=a+N_MEAS, w=winBeats(a,b), drops=dropLog.filter(t=>t>=a&&t<=b).length, date=mr.date.toISOString();
+  mr=null; $("nStop").disabled=true; try{ wakeLock?.release(); }catch(e){}
+  const rm=rmssdOf(w);
+  if(w.length<80 || rm==null){ $("nCue").textContent="Not enough clean heartbeats. Check the strap and try again."; $("nBig").textContent="--"; return; }
+  const rec={date, rmssd:rm, hr:60000/mean(w.map(x=>x.rr)), drops, beats:w.length};
+  const h=J.get(K.morn); rec.v = drops/(w.length+drops)>0.05 ? "noisy" : mornVerdict(rec, mornBaseline(h,date)).k;
+  h.unshift(rec); J.set(K.morn,h.slice(0,400)); beep([660,880]); renderMorn();
+}
+function renderMorn(){
+  const h=J.get(K.morn), tb=$("nHist");
+  if(!h.length){ tb.innerHTML=emptyRow(6,"No readings yet."); }
+  else{ tb.innerHTML=h.slice(0,30).map((x,i)=>`<tr><td>${fmtDate(x.date)}</td><td>${Math.round(x.rmssd)} ms</td><td>${Math.round(x.hr)} bpm</td><td>${VLBL[x.v]||"--"}</td><td>${x.drops}</td><td><button data-x="${i}" aria-label="Delete reading">✕</button></td></tr>`).join(""); delButtons(tb,K.morn,renderMorn); }
+  const last=h[0], today=last && new Date(last.date).toDateString()===new Date().toDateString();
+  const b=mornBaseline(h, today? last.date : new Date().toISOString());
+  $("nBase").textContent = b.m!=null? `${Math.round(b.lo)}–${Math.round(b.hi)} ms` : `${b.n} of 5 readings`;
+  if(today){ $("nRm").textContent=Math.round(last.rmssd); $("nHr").textContent=Math.round(last.hr);
+    const v= last.v==="noisy"? {k:"noisy",t:`Noisy reading: ${last.drops} beats were dropped. Treat it with caution, or wet the strap and repeat.`} : mornVerdict(last,b);
+    $("nVerdict").textContent=v.t; if(!mr){ $("nBig").textContent=Math.round(last.rmssd); $("nCue").textContent=VLBL[v.k]; $("nBox").className="maf-box "+(v.k==="low"?"over":v.k==="ok"||v.k==="high"?"in":"under"); }
+  } else { $("nRm").textContent="--"; $("nHr").textContent="--"; $("nVerdict").textContent="No reading yet today."; }
+  lineChart($("nChart"), h.slice(0,30).reverse().map(x=>({x:new Date(x.date).getTime(), y:x.rmssd})), {band: b.m!=null?[b.lo,b.hi]:null, h:180});
+}
+function mornTick(n){
+  if(!mr){ $("nStart").disabled=!isLive(); return; }
+  const el=n-mr.t0, hr=curHr(n);
+  $("nBox").className="maf-box under";
+  if(el<N_SETTLE){ $("nBig").textContent=Math.ceil(N_SETTLE-el); $("nCue").textContent="Settling. Stay still, breathe naturally."; }
+  else if(el<N_SETTLE+N_MEAS){ $("nBig").textContent=fmtDur(N_SETTLE+N_MEAS-el); $("nCue").textContent=`Measuring${hr!=null?" · "+Math.round(hr)+" bpm":""}`; }
+  else mornFinish();
+}
+
+// ---------- 4x4 intervals ----------
+let iv=null, simHr=75;
+try{ const st=JSON.parse(LS.get(K.intSet)||"{}"); ["iMax","iWarm","iRounds","iWork","iRec","iCool","iAlert"].forEach(k=>{ if(st[k]!=null && st[k]!=="") $(k).value=st[k]; }); }catch(e){}
+if(!$("iMax").value) $("iMax").value=Math.round(208-0.7*(+$("mAge").value||39));
+const iMax=()=>+$("iMax").value||181, iLo=()=>Math.round(iMax()*0.85), iHi=()=>Math.round(iMax()*0.95), iEasy=()=>Math.round(iMax()*0.70);
+function updInt(){
+  $("iZoneTxt").innerHTML=`Hard zone: <b>${iLo()}–${iHi()} bpm</b> (85–95% of max). Easy parts: get back under about <b>${iEasy()} bpm</b>.`;
+  try{ LS.set(K.intSet, JSON.stringify(Object.fromEntries(["iMax","iWarm","iRounds","iWork","iRec","iCool","iAlert"].map(k=>[k,$(k).value])))); }catch(e){}
+}
+["iMax","iWarm","iRounds","iWork","iRec","iCool","iAlert"].forEach(k=>$(k).addEventListener("input",updInt)); updInt();
+function intPlan(){
+  const m=id=>Math.max(0,+$(id).value||0)*60, R=Math.max(1,Math.min(8,Math.round(+$("iRounds").value||4))), ph=[];
+  if(m("iWarm")) ph.push({name:"Warm-up",kind:"warm",dur:m("iWarm")});
+  for(let r=1;r<=R;r++){ ph.push({name:`Hard ${r} of ${R}`,kind:"work",round:r,dur:Math.max(30,m("iWork"))}); if(r<R) ph.push({name:`Easy ${r} of ${R-1}`,kind:"rec",dur:Math.max(30,m("iRec"))}); }
+  if(m("iCool")) ph.push({name:"Cool-down",kind:"cool",dur:m("iCool")});
+  let t=0; ph.forEach(p=>{ p.a=t; t+=p.dur; p.b=t; }); return {ph, total:t, R};
+}
+$("iStart").onclick=async()=>{
+  const plan=intPlan();
+  iv={t0:nowS(), date:new Date(), plan, idx:-1, series:[], lo:iLo(), hi:iHi(), max:iMax(), inS:0, lastT:nowS(), count:-1};
+  $("iStart").disabled=true; $("iStop").disabled=false; beep([660]);
+  try{ wakeLock = await navigator.wakeLock?.request("screen"); }catch(e){}
+  log(`Intervals started: ${plan.R} rounds, hard zone ${iv.lo}–${iv.hi}.`);
+};
+$("iStop").onclick=()=>intEnd();
+function hrAt(series,t){ let best=null; for(const s of series){ if(Math.abs(s.t-t)<=3 && (best==null||Math.abs(s.t-t)<Math.abs(best.t-t))) best=s; } return best?best.hr:null; }
+function intRounds(v, upTo){
+  return v.plan.ph.filter(p=>p.kind==="work" && p.a<upTo).map(p=>{ const s=v.series.filter(x=>x.t>=p.a && x.t<=p.b); if(!s.length) return null;
+    const end=hrAt(v.series,p.b), after=hrAt(v.series,p.b+60);
+    return {round:p.round, peak:Math.max(...s.map(x=>x.hr)), hrr: end!=null&&after!=null? end-after : null, done: upTo>=p.b}; }).filter(Boolean);
+}
+function intEnd(){
+  if(!iv) return;
+  const el=Math.min(nowS()-iv.t0, iv.plan.total), rs=intRounds(iv, el).filter(r=>r.done), hrr=rs.filter(r=>r.hrr!=null).map(r=>r.hrr);
+  if(rs.length){ const h=J.get(K.int); h.unshift({date:iv.date.toISOString(), dur:Math.round(el), rounds:rs.length, planned:iv.plan.R, max:iv.max,
+      peak:mean(rs.map(r=>r.peak)), inS:Math.round(iv.inS), hrr: hrr.length?mean(hrr):null, speed:$("iSpeed").value, incl:$("iIncl").value}); J.set(K.int,h.slice(0,300)); }
+  lastIv=iv; iv=null; $("iStop").disabled=true; $("iPhase").textContent= rs.length?"Saved":"Stopped"; $("iCue").textContent= rs.length?"":"No full hard round, nothing saved."; $("iBox").className="maf-box";
+  try{ wakeLock?.release(); }catch(e){}
+  renderInt();
+}
+let lastIv=null;
+function renderInt(){
+  const h=J.get(K.int), tb=$("iHist");
+  if(!h.length){ tb.innerHTML=emptyRow(7,"No interval workouts yet."); return; }
+  tb.innerHTML=h.map((r,i)=>`<tr><td>${fmtDate(r.date)}</td><td>${r.rounds} of ${r.planned}</td><td>${Math.round(r.peak)} (${Math.round(r.peak/r.max*100)}%)</td><td>${fmtDur(r.inS)}</td><td>${r.hrr!=null?Math.round(r.hrr)+" bpm":"--"}</td><td>${r.speed?esc(String(r.speed))+" mph":"--"} / ${r.incl?esc(String(r.incl))+"%":"--"}</td><td><button data-x="${i}" aria-label="Delete workout">✕</button></td></tr>`).join("");
+  delButtons(tb,K.int,renderInt);
+}
+function intSimHr(){ // demo only: heart rate chases the current phase
+  const p=iv&&iv.idx>=0? iv.plan.ph[iv.idx] : null, mx=iMax();
+  const target = !p? 78 : p.kind==="work"? mx*0.92 : p.kind==="warm"? mx*0.62 : p.kind==="rec"? mx*0.64 : mx*0.55;
+  simHr += (target-simHr)*(60/simHr)/(target>simHr?40:30); return simHr+(Math.random()-0.5)*1.5;
+}
+const icv=$("iChart"), ictx=icv.getContext("2d");
+function intTick(n){
+  const hr=curHr(n), v=iv;
+  if(!v){ $("iStart").disabled=!isLive(); if(mode==="int"){ $("iHr").textContent= hr!=null?Math.round(hr):"--"; if(!lastIv && $("iPhase").textContent==="Ready") $("iCue").textContent= isLive()?"Press Start workout":"Connect sensor or try demo"; intDraw(lastIv); } return; }
+  const el=n-v.t0;
+  if(el>=v.plan.total){ phaseBeeps("Done","iAlert"); intEnd(); return; }
+  let idx=v.plan.ph.findIndex(p=>el<p.b);
+  const p=v.plan.ph[idx], left=p.b-el;
+  if(idx!==v.idx){ v.idx=idx; v.count=-1; if(idx>0||p.kind!=="warm") phaseBeeps(p.kind==="work"?"Hard":p.kind==="cool"?"Cool down":"Easy","iAlert"); }
+  const c=Math.ceil(left); if(c<=3 && c!==v.count && idx<v.plan.ph.length-1){ v.count=c; if($("iAlert").value!=="off") beep([520]); }
+  const dt=Math.min(2,n-v.lastT); v.lastT=n;
+  if(hr!=null){ if(!v.series.length || el-v.series[v.series.length-1].t>=1) v.series.push({t:el,hr});
+    if(p.kind==="work" && hr>=v.lo) v.inS+=dt; }
+  const r=Math.round(hr??0), box=$("iBox");
+  $("iPhase").textContent=`${p.name} · ${fmtDur(left)}`; $("iHr").textContent= hr!=null?r:"--";
+  let cue="", cls="under";
+  if(hr==null) cue="Waiting for heartbeats…";
+  else if(p.kind==="work"){ if(r>v.hi){ cue=`Ease off slightly (${r-v.hi} over)`; cls="over"; } else if(r>=v.lo){ cue="In the hard zone"; cls="in"; } else cue= el-p.a<120? `Building toward ${v.lo}` : `Push a little: ${v.lo-r} under`; }
+  else if(p.kind==="rec"){ cue= r<=iEasy()? "Recovered, keep moving" : "Easy pace, let it drop"; cls= r<=iEasy()?"in":"under"; }
+  else cue= p.kind==="warm"? "Easy, build gradually" : "Easy walk";
+  $("iCue").textContent=cue; box.className="maf-box "+cls;
+  const rs=intRounds(v, el), cur=rs[rs.length-1], lastH=rs.filter(x=>x.hrr!=null).pop();
+  $("iRound").textContent= p.round? `${p.round}/${v.plan.R}` : cur? `${cur.round}/${v.plan.R}` : `0/${v.plan.R}`;
+  $("iPeak").textContent= rs.length? Math.round(Math.max(...rs.map(x=>x.peak))) : "--";
+  $("iIn").textContent=fmtDur(v.inS); $("iHrr").textContent= lastH? Math.round(lastH.hrr) : "--";
+  if(mode==="int") intDraw(v);
+}
+function intDraw(v){
+  const dpr=window.devicePixelRatio||1, W=icv.clientWidth, H=200; if(!W) return;
+  if(icv.width!==Math.round(W*dpr)){ icv.width=Math.round(W*dpr); icv.height=Math.round(H*dpr); }
+  const c=ictx; c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  const plan=v?v.plan:intPlan(), ser=v?v.series:[], lo0=v?v.lo:iLo(), hi0=v?v.hi:iHi();
+  const padL=34,padB=18,pw=W-padL-6,ph=H-padB-6, span=plan.total;
+  let lo=Math.floor(Math.min(80,...ser.map(x=>x.hr))/10)*10, hi=Math.ceil(Math.max(hi0+10,...ser.map(x=>x.hr))/10)*10;
+  const X=t=>padL+pw*t/span, Y=y=>6+ph*(1-(y-lo)/(hi-lo));
+  c.fillStyle=css("--mid"); c.globalAlpha=.22; plan.ph.filter(p=>p.kind==="work").forEach(p=>c.fillRect(X(p.a),6,X(p.b)-X(p.a),ph));
+  c.fillStyle=css("--hi"); c.globalAlpha=.2; c.fillRect(padL,Y(hi0),pw,Y(lo0)-Y(hi0)); c.globalAlpha=1;
+  c.font="11px system-ui"; c.fillStyle=css("--muted"); c.strokeStyle=css("--line"); c.lineWidth=1;
+  const ys=(hi-lo)>80?20:10; for(let y=lo;y<=hi;y+=ys){ c.beginPath(); c.moveTo(padL,Y(y)); c.lineTo(W-6,Y(y)); c.stroke(); c.fillText(y,4,Y(y)+4); }
+  const sm=span>2400?10:span>600?5:1; for(let m=0;m*60<=span;m+=sm){ const lab=m+"m", tw=c.measureText(lab).width; c.fillText(lab, Math.min(X(m*60)-(m?tw/2:0), W-tw-2), H-3); }
+  if(ser.length>1){ c.strokeStyle=css("--hr"); c.lineWidth=2.2; c.lineJoin="round"; c.beginPath(); ser.forEach((x,k)=>{ k?c.lineTo(X(x.t),Y(x.hr)):c.moveTo(X(x.t),Y(x.hr)); }); c.stroke(); }
+}
+
+// ---------- Breath log ----------
+let bolt=null, hw=null;
+const boltBand=s=> s<10?"under 10 s: breathing is quite sensitive, lots of room to improve" : s<20?"10 to 20 s: common starting range" : s<30?"20 to 30 s: good" : s<40?"30 to 40 s: very good" : "40 s or more: the long-term target";
+$("bBtn").onclick=()=>{
+  if(!bolt){ bolt={t0:nowS(), hr:curHr(nowS())}; $("bBtn").textContent="Stop (first urge to breathe)"; $("bBox").className="maf-box in"; return; }
+  const s=nowS()-bolt.t0, hr=bolt.hr; bolt=null; $("bBtn").textContent="Start hold"; $("bBox").className="maf-box";
+  if(s<2){ $("bCue").textContent="Too short to count. Try again."; return; }
+  const h=J.get(K.breath); h.unshift({date:new Date().toISOString(), type:"bolt", s:+s.toFixed(1), hr: hr!=null?Math.round(hr):null}); J.set(K.breath,h.slice(0,600));
+  $("bTime").textContent=s.toFixed(1); $("bCue").textContent="seconds, saved"; renderBreath();
+};
+$("wBtn").onclick=()=>{
+  const n=nowS();
+  if(!hw) hw={date:new Date(), holds:[], cur:null};
+  if(hw.cur==null){ hw.cur=n; $("wBtn").textContent="Breathe (end hold)"; }
+  else { const s=n-hw.cur; hw.cur=null; if(s>=2) hw.holds.push(+s.toFixed(1)); $("wBtn").textContent="Start hold"; }
+  $("wEnd").disabled=!hw.holds.length; renderHw();
+};
+$("wEnd").onclick=()=>{
+  if(!hw||!hw.holds.length) return;
+  const h=J.get(K.breath); h.unshift({date:hw.date.toISOString(), type:"walk", holds:hw.holds, steps:$("wSteps").value}); J.set(K.breath,h.slice(0,600));
+  hw=null; $("wBtn").textContent="Start hold"; $("wEnd").disabled=true; $("wSteps").value=""; renderHw(); renderBreath();
+};
+function renderHw(){ $("wN").textContent=hw?hw.holds.length:0; $("wList").textContent= hw&&hw.holds.length? "Holds this session: "+hw.holds.map(s=>s.toFixed(0)+" s").join(", ") : ""; if(!hw||hw.cur==null) $("wT").textContent="0.0"; }
+function renderBreath(){
+  const h=J.get(K.breath), tb=$("bHist"), b=h.filter(x=>x.type==="bolt");
+  $("bLast").textContent = b.length? `Last score ${b[0].s.toFixed(0)} s (${boltBand(b[0].s)}). Bands are Patrick McKeown's coaching guide, not a medical scale.` : "";
+  if(!h.length){ tb.innerHTML=emptyRow(5,"Nothing logged yet."); return; }
+  tb.innerHTML=h.slice(0,40).map((x,i)=> x.type==="bolt"
+    ? `<tr><td>${fmtDate(x.date)}</td><td>BOLT</td><td>${x.s.toFixed(1)} s</td><td>${x.hr!=null?"HR "+x.hr+" bpm":""}</td><td><button data-x="${i}" aria-label="Delete entry">✕</button></td></tr>`
+    : `<tr><td>${fmtDate(x.date)}</td><td>Hold walk</td><td>${x.holds.length} holds, longest ${Math.max(...x.holds).toFixed(0)} s</td><td>avg ${mean(x.holds).toFixed(0)} s${x.steps?", "+esc(String(x.steps))+" steps":""}</td><td><button data-x="${i}" aria-label="Delete entry">✕</button></td></tr>`).join("");
+  delButtons(tb,K.breath,renderBreath);
+}
+function breathTick(n){
+  if(bolt){ $("bTime").textContent=(n-bolt.t0).toFixed(1); $("bCue").textContent="seconds"; }
+  if(hw&&hw.cur!=null) $("wT").textContent=(n-hw.cur).toFixed(1);
+  const hr=curHr(n); $("wHr").textContent= hr!=null?Math.round(hr):"--";
+}
+
+// ---------- Trends ----------
+function lineChart(cv, pts, o={}){
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=o.h||170; if(!W) return;
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  const c=cv.getContext("2d"); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H); c.font="11px system-ui";
+  if(!pts.length){ c.fillStyle=css("--muted"); c.font="13px system-ui"; c.fillText(o.empty||"No data yet", 12, H/2); return; }
+  const padL=36,padB=18,pw=W-padL-10,ph=H-padB-8, ys=pts.map(p=>p.y).concat(o.band||[]);
+  let lo=Math.min(...ys), hi=Math.max(...ys); const pad=(hi-lo)*0.15||Math.max(1,hi*0.1); lo=Math.max(0,lo-pad); hi+=pad;
+  const x0=pts[0].x, x1=pts[pts.length-1].x, X=x=> x1===x0? padL+pw/2 : padL+pw*(x-x0)/(x1-x0), Y=y=>8+ph*(1-(y-lo)/(hi-lo));
+  if(o.band){ c.fillStyle=css("--hi"); c.globalAlpha=.18; c.fillRect(padL,Y(o.band[1]),pw,Y(o.band[0])-Y(o.band[1])); c.globalAlpha=1; }
+  c.fillStyle=css("--muted"); c.strokeStyle=css("--line"); c.lineWidth=1;
+  for(let k=0;k<=3;k++){ const y=lo+(hi-lo)*k/3; c.beginPath(); c.moveTo(padL,Y(y)); c.lineTo(W-10,Y(y)); c.stroke(); c.fillText((hi-lo)<10?y.toFixed(1):Math.round(y), 4, Y(y)+4); }
+  const dl=t=>new Date(t).toLocaleDateString([], {month:"short",day:"numeric"});
+  c.fillText(dl(x0), padL, H-3); if(x1!==x0){ const l=dl(x1); c.fillText(l, W-10-c.measureText(l).width, H-3); }
+  c.strokeStyle=css("--hr"); c.fillStyle=css("--hr"); c.lineWidth=2; c.lineJoin="round";
+  if(pts.length>1){ c.beginPath(); pts.forEach((p,k)=>{ k?c.lineTo(X(p.x),Y(p.y)):c.moveTo(X(p.x),Y(p.y)); }); c.stroke(); }
+  pts.forEach(p=>{ c.beginPath(); c.arc(X(p.x),Y(p.y),3,0,7); c.fill(); });
+}
+const mets=(mph,incl)=>{ const v=mph*26.82; return (3.5+0.1*v+1.8*v*(incl/100))/3.5; };
+function renderTrends(){
+  const T=d=>new Date(d).getTime(), asc=a=>a.slice().reverse();
+  const coh=asc(loadHist().filter(r=>r.avgCoh!=null)), morn=asc(J.get(K.morn)), br=asc(J.get(K.breath)), maf=asc(loadM()), it=asc(J.get(K.int)), res=asc(J.get(K.res));
+  const b=mornBaseline(J.get(K.morn), new Date().toISOString());
+  lineChart($("tMorn"), morn.map(x=>({x:T(x.date),y:x.rmssd})), {band:b.m!=null?[b.lo,b.hi]:null, empty:"No morning readings yet"});
+  lineChart($("tCoh"), coh.map(x=>({x:T(x.date),y:x.avgCoh})), {empty:"No scored sessions yet"});
+  lineChart($("tBolt"), br.filter(x=>x.type==="bolt").map(x=>({x:T(x.date),y:x.s})), {empty:"No BOLT scores yet"});
+  lineChart($("tMaf"), maf.filter(x=>+x.speed>0).map(x=>({x:T(x.date),y:mets(+x.speed,+x.incl||0)})), {empty:"Log speed and incline after MAF walks"});
+  lineChart($("tHrr"), it.filter(x=>x.hrr!=null).map(x=>({x:T(x.date),y:x.hrr})), {empty:"No interval workouts yet"});
+  lineChart($("tRes"), res.map(x=>({x:T(x.date),y:resRank(x.results)[0].rate})), {empty:"No resonance tests yet"});
+  const wk=Date.now()-7*864e5, inWk=a=>a.filter(x=>T(x.date)>=wk);
+  const cw=inWk(coh), mw=inWk(morn), tiles=[
+    ["Coherence sessions", inWk(loadHist()).length, cw.length? "avg "+mean(cw.map(x=>x.avgCoh)).toFixed(1):""],
+    ["Morning readings", mw.length, mw.length? "avg "+Math.round(mean(mw.map(x=>x.rmssd)))+" ms":""],
+    ["MAF walks", inWk(maf).length, inWk(maf).length? fmtDur(inWk(maf).reduce((s,x)=>s+x.dur,0))+" total":""],
+    ["4x4 workouts", inWk(it).length, ""]];
+  $("tTiles").innerHTML=tiles.map(t=>`<div class="stat"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="k">${t[2]||"&nbsp;"}</div></div>`).join("");
+}
+const BKEYS=["coherence.history.v1","coherence.maf.history.v1","coherence.maf.settings.v1","coherence.tone.v1",K.res,K.morn,K.int,K.intSet,K.breath];
+$("tBackup").onclick=()=>{
+  const data={app:"heart-coherence-trainer", version:3, profile:PROF.list[PROF.cur], saved:new Date().toISOString(), keys:{}};
+  BKEYS.forEach(k=>{ const v=LS.get(k); if(v!=null) data.keys[k]=v; });
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download=`coherence-backup-${PROF.list[PROF.cur].replace(/[^\w-]+/g,"_")}-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  $("tMsg").textContent="Backup downloaded.";
+};
+$("tRestoreBtn").onclick=()=>$("tRestore").click();
+$("tRestore").onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const d=JSON.parse(await f.text()); if(d.app!=="heart-coherence-trainer"||!d.keys) throw new Error("not a backup from this app");
+    let n=0; BKEYS.forEach(k=>{ if(typeof d.keys[k]==="string"){ JSON.parse(d.keys[k]); LS.set(k,d.keys[k]); n++; } });
+    $("tMsg").textContent=`Restored ${n} items into "${PROF.list[PROF.cur]}". Reloading…`; setTimeout(()=>location.reload(),900);
+  }catch(err){ $("tMsg").textContent="Could not restore: "+err.message; }
+  e.target.value="";
+};
+
+// ---------- Profiles ----------
+function renderProf(){ $("profSel").innerHTML=PROF.list.map((n,i)=>`<option value="${i}" ${i===PROF.cur?"selected":""}>${esc(n)}</option>`).join("")+`<option value="add">+ Add person…</option><option value="ren">Rename "${esc(PROF.list[PROF.cur])}"…</option>`; }
+let profAct=null;
+$("profSel").onchange=()=>{ const v=$("profSel").value;
+  if(v==="add"||v==="ren"){ profAct=v; $("profEdit").hidden=false; $("profName").value= v==="ren"?PROF.list[PROF.cur]:""; $("profName").focus(); return; }
+  try{ localStorage.setItem("coherence.profile", v); }catch(e){} location.reload(); };
+$("profSave").onclick=()=>{ const name=$("profName").value.trim().slice(0,24); if(!name) return;
+  if(profAct==="ren") PROF.list[PROF.cur]=name; else { PROF.list.push(name); PROF.cur=PROF.list.length-1; }
+  try{ localStorage.setItem("coherence.profiles", JSON.stringify(PROF.list)); localStorage.setItem("coherence.profile", String(PROF.cur)); }catch(e){}
+  if(profAct==="add") location.reload(); else { $("profEdit").hidden=true; renderProf(); } };
+$("profCancel").onclick=()=>{ $("profEdit").hidden=true; renderProf(); };
+renderProf();
+
+function onMode(m){ if(m==="trends") renderTrends(); if(m==="morn") renderMorn(); if(m==="res") renderRes(); }
+function featTick(n){ resTick(n); mornTick(n); intTick(n); if(mode==="breath"||bolt||hw) breathTick(n); }
+let rsz=null; addEventListener("resize",()=>{ clearTimeout(rsz); rsz=setTimeout(()=>onMode(mode),150); });
+renderRes(); renderMorn(); renderInt(); renderBreath(); renderHw();
+try{ setMode(LS.get("coherence.mode")||"coh"); }catch(e){}
+
+renderHist(); requestAnimationFrame(tick);
+if(hasBt) log("Ready. Bluetooth available in this browser.");
+})();
+</script>
+</body>
+</html>
