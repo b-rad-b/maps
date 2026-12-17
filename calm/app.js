@@ -258,7 +258,7 @@
         </div>
         ${rows.length ? `<div class="tablebox"><table><thead><tr><th>When</th><th>Practice</th><th>Calm</th></tr></thead><tbody>${rows.map((r) => {
           const d = new Date(r.at);
-          return `<tr><td>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}<br><span class="muted">${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></td><td>${P[r.practice] ? P[r.practice].name : esc(r.practice)}${r.ended === 'grounding' ? ' <span class="tag">grounded</span>' : ''}</td><td>${r.before ?? '–'} → ${r.after ?? '–'}</td></tr>`;
+          return `<tr><td>${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}<br><span class="muted nowrap">${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></td><td>${P[r.practice] ? P[r.practice].name : esc(r.practice)}${r.ended === 'grounding' ? ' <span class="tag">grounded</span>' : ''}</td><td>${r.before ?? '–'} → ${r.after ?? '–'}</td></tr>`;
         }).join('')}</tbody></table></div>` : '<p class="muted">No sessions yet. Your before and after ratings will show here.</p>'}
         <div class="stack">
           <button class="secondary" data-act="csv" ${log.length ? '' : 'disabled'}>Export CSV</button>
