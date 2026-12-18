@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Road to Tenochtitlan · Mapbox · Pensador Solutions</title>
+<meta name="description" content="Cortés's 1519 march from Cuba to the lake city of Tenochtitlan, retold stop by stop on a custom Mapbox Studio style with 3D terrain, the 1519 lake and the city's causeways and aqueducts.">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css">
+<style>
+@font-face{font-family:"Lato";src:url("../fonts/Lato-Regular.ttf") format("truetype");font-weight:400}
+@font-face{font-family:"Lato";src:url("../fonts/Lato-Black.ttf") format("truetype");font-weight:900}
+:root{--ink:#2b2b2b;--muted:#5f5f5a;--line:#d9d6cc;--paper:#fffdf8;--route:#00866b;--hot:#d55e00;--navy:#1d3f6e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"Lato","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
+#app{display:flex;height:100%}
+#side::after{content:"";display:block;height:55vh}
+#side{width:400px;flex:none;overflow-y:auto;border-right:1px solid var(--line);background:var(--paper)}
+#mapwrap{position:relative;flex:1}
+#map{position:absolute;inset:0}
+.ch{padding:22px 24px 26px;border-bottom:1px solid var(--line);opacity:.45;transition:opacity .25s;cursor:pointer}
+.ch.on{opacity:1;cursor:default}
+.kicker{font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:900;color:var(--route)}
+.kicker a{color:inherit}
+h1{font-size:30px;line-height:1.1;margin:6px 0 8px;font-weight:900}
+h2{font-size:21px;line-height:1.2;margin:6px 0 8px;font-weight:900}
+p{font-size:15px;line-height:1.55;margin:0 0 10px}
+.sub{color:var(--muted)}
+.src{font-size:12.5px;color:var(--muted);line-height:1.5}
+.panel{position:absolute;background:rgba(255,253,248,.95);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);z-index:2}
+#title{top:12px;left:12px;padding:9px 12px;max-width:calc(100% - 80px)}
+#title b{font-weight:900;letter-spacing:.03em;font-size:14px;display:block}
+#title small{color:var(--muted);font-size:12px}
+#key{bottom:30px;left:12px;padding:10px 12px;font-size:12.5px;max-width:250px}
+#key summary{font-weight:900;font-size:11px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
+#key ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+#key li{display:flex;align-items:center;gap:8px}
+#key svg{flex:none}
+#notoken{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--muted);z-index:3;background:#f4f1e8}
+.mapboxgl-popup-content{font-family:Lato,system-ui;font-size:13px;line-height:1.45;max-width:300px}
+.mapboxgl-popup-content b{display:block;font-size:14px;margin-bottom:2px}
+.note{white-space:pre-line;max-height:200px;overflow-y:auto;margin-top:6px}
+.cite{color:var(--muted);font-size:11.5px;margin-top:6px}
+@media (max-width:760px){
+ #app{flex-direction:column-reverse}
+ #side{width:auto;height:55%;border-right:0;border-top:1px solid var(--line)}
+ #mapwrap{height:45%;flex:none}
+ #key{display:none}
+ .ch{padding:16px 16px 18px}
+ h1{font-size:25px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<aside id="side">
+ <section class="ch on" data-n="0">
+  <div class="kicker"><a href="../">Web GIS portfolio</a> · Mapbox</div>
+  <h1>The Road to Tenochtitlan</h1>
+  <p class="sub">Cortés's march from Cuba to the lake city of the Mexica in 1519, stop by stop, on a custom Mapbox Studio style with 3D terrain.</p>
+  <p>Every green dot is a camp, meeting or battle placed from the eyewitness accounts: Bernal Díaz del Castillo, Cortés's own letters to the emperor, and his secretary Gómara. Tap a dot to read the note behind it, with page citations. Hollow rings mark places where the sources disagree or the spot is a guess.</p>
+  <p class="sub">Scroll to follow the march.</p>
+ </section>
+ <section class="ch" data-n="1"><div class="kicker">February 1519</div><h2>Leaving Cuba</h2><p>Governor Velázquez tries to take back the command, and Cortés sails anyway. The fleet gathers along Cuba's coast, picking up men, horses and stores at Trinidad and Havana, then rounds Cape San Antonio for the open sea.</p></section>
+ <section class="ch" data-n="2"><div class="kicker">February – March 1519</div><h2>Cozumel to Tabasco</h2><p>At Cozumel a shipwrecked Spaniard, Jerónimo de Aguilar, joins them speaking Maya. The fleet follows the Yucatán coast to the Grijalva River, where the battle of Cintla is the first fought with horses on the mainland.</p></section>
+ <section class="ch" data-n="3"><div class="kicker">April – August 1519</div><h2>Ulúa, Cempoala and Villa Rica</h2><p>The fleet anchors at San Juan de Ulúa on Holy Thursday. Moctezuma's envoys come with gifts; the Totonacs of Cempoala come with grievances. Cortés founds Villa Rica de la Vera Cruz, sends a ship of treasure to Spain and runs the rest aground.</p></section>
+ <section class="ch" data-n="4"><div class="kicker">August – September 1519</div><h2>Up to Tlaxcala</h2><p>From the hot coast to a cold, dry plain over 7,000 feet up. A stone wall marks the frontier of Tlaxcala, and the hardest fighting yet follows. Where exactly the battles were is still argued over: several of the hollow rings here are positions proposed by later historians.</p></section>
+ <section class="ch" data-n="5"><div class="kicker">October – November 1519</div><h2>Cholula and the volcanoes</h2><p>The massacre at Cholula, then the climb between Popocatépetl and Iztaccíhuatl, about 11,800 feet, in snow. From the pass the whole Valley of Mexico opens below. Tilt the map to see it.</p></section>
+ <section class="ch" data-n="6"><div class="kicker">November 7 – 8, 1519</div><h2>Into the lake</h2><p>Down to Ayotzingo and the lake towns of Tláhuac, then along the causeway to Iztapalapa. The blue is the lake as it was mapped for this project, laid over today's Mexico City.</p></section>
+ <section class="ch" data-n="7"><div class="kicker">November 8, 1519</div><h2>Tenochtitlan</h2><p>Moctezuma meets Cortés on the southern causeway at the fortified gate of Xoloc. The city's causeways (brown), aqueducts from Chapultepec (dashed blue), canals and springs are drawn from the sources and from surviving remains. Tap any of them.</p></section>
+ <section class="ch" data-n="8"><div class="kicker">About this map</div><h2>Sources and method</h2>
+  <p class="src"><b>Research:</b> stops, routes and waterworks were mapped in 2024 from Bernal Díaz, <i>Historia verdadera</i>; Hernán Cortés, <i>Cartas de relación</i>; Francisco López de Gómara; Hugh Thomas, <i>Conquest</i> (1993); and local historians, with citations in each note. Long sea routes are simplified to about a mile.</p>
+  <p class="src"><b>Basemap:</b> custom style on Mapbox Standard (OpenStreetMap data), Mapbox Terrain DEM for relief and 3D terrain. The 1519 lake is approximate and ignores Mexico City's sinking ground.</p>
+  <p class="src"><b>Map:</b> Pensador Solutions, December 2026. Web Mercator. Built with Mapbox GL JS 3 and Mapbox Studio.</p></section>
+</aside>
+<div id="mapwrap">
+ <div id="map"></div>
+ <div id="title" class="panel"><b>THE ROAD TO TENOCHTITLAN, 1519</b><small id="chname">Cuba to the Valley of Mexico</small></div>
+ <details id="key" class="panel" open><summary>Key</summary><ul>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#00866b" stroke-width="2.4" stroke-dasharray="2 3.5" stroke-linecap="round"/></svg>Route of the march</li>
+  <li><svg width="30" height="14"><circle cx="15" cy="7" r="5" fill="#00866b" stroke="#fff" stroke-width="1.6"/></svg>Camp, meeting or battle</li>
+  <li><svg width="30" height="14"><circle cx="15" cy="7" r="5" fill="#fff" stroke="#00866b" stroke-width="1.6"/></svg>Location uncertain</li>
+  <li><svg width="30" height="12"><rect x="1" y="1" width="28" height="10" fill="#4f8fbf" fill-opacity=".8" stroke="#1d5a8a"/></svg>Lake Texcoco, 1519</li>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#fff" stroke-width="6"/><line x1="1" y1="5" x2="29" y2="5" stroke="#8a5a00" stroke-width="3"/></svg>Causeway</li>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#fff" stroke-width="5"/><line x1="1" y1="5" x2="29" y2="5" stroke="#0072b2" stroke-width="2.4" stroke-dasharray="4 2"/></svg>Aqueduct</li>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#1d5a8a" stroke-width="4.5"/><line x1="1" y1="5" x2="29" y2="5" stroke="#d8eefa" stroke-width="2.2"/></svg>Canal</li>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#4a4a4a" stroke-width="3" stroke-dasharray="4 2"/></svg>Dike</li>
+ </ul></details>
+ <div id="notoken">This map needs its Mapbox token. Add a URL-restricted public token to config.js.</div>
+</div>
+</div>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
+<script src="config.js"></script>
+<script>
+(function(){
+const CH = [
+ {c:[-88.5,21.0], z:4.6},
+ {c:[-80.6,22.0], z:5.7},
+ {c:[-89.3,19.9], z:5.6},
+ {c:[-96.35,19.45], z:8.7},
+ {c:[-97.75,19.5], z:9.2, p:50, b:-25},
+ {c:[-98.62,19.12], z:9.6, p:60, b:-60},
+ {c:[-99.03,19.33], z:10.4},
+ {c:[-99.135,19.425], z:12.7},
+ {c:[-96.5,20.2], z:5.2}];
+const NAMES = ["Cuba to the Valley of Mexico","Leaving Cuba","Cozumel to Tabasco","Ulúa, Cempoala and Villa Rica","Up to Tlaxcala","Cholula and the volcanoes","Into the lake","Tenochtitlan","Sources and method"];
+if (!window.MAPBOX_TOKEN) { document.getElementById("notoken").style.display = "grid"; return; }
+mapboxgl.accessToken = window.MAPBOX_TOKEN;
+const small = () => innerWidth <= 760;
+const map = new mapboxgl.Map({container:"map", style:"style.json", center:CH[0].c, zoom:CH[0].z - (small()?0.8:0), attributionControl:true, maxPitch:70});
+window.__map = map;
+map.addControl(new mapboxgl.NavigationControl({visualizePitch:true}), "top-right");
+map.addControl(new mapboxgl.ScaleControl({maxWidth:110, unit:"imperial"}), "bottom-right");
+map.on("style.load", () => { map.setTerrain({source:"dem", exaggeration:1.4}); });
+// popups with the research note behind each feature (notes were written in Google My Maps; strip their HTML)
+const clean = h => { const d = document.createElement("div"); d.innerHTML = String(h||"").replace(/^\{"@type":"html","value":"([\s\S]*)"\}$/, "$1").replace(/<img[^>]*>/g, " ").replace(/<br\s*\/?>/g, "\n");
+  return d.textContent.replace(/\n\s*\n+/g, "\n").trim(); };
+const LAYERS = ["ns-stops","ns-water-sites","ns-route","ns-causeway","ns-aqueduct","ns-canal","ns-dike-ahuitzotl"];
+map.on("click", e => {
+  const r = small() ? 10 : 6, layers = LAYERS.filter(l => map.getLayer(l));
+  const hits = map.queryRenderedFeatures([[e.point.x-r, e.point.y-r],[e.point.x+r, e.point.y+r]], {layers});
+  if (!hits.length) return; hits.sort((a,b) => LAYERS.indexOf(a.layer.id) - LAYERS.indexOf(b.layer.id));
+  const p = hits[0].properties, box = document.createElement("div");
+  const t = document.createElement("b"); t.textContent = (p.name||"").trim(); box.appendChild(t);
+  const n = clean(p.description); if (n) { const d = document.createElement("div"); d.className = "note"; d.textContent = n; box.appendChild(d); }
+  const c = document.createElement("div"); c.className = "cite"; c.textContent = "Research note, with source page numbers"; box.appendChild(c);
+  new mapboxgl.Popup({maxWidth:"300px"}).setLngLat(e.lngLat).setDOMContent(box).addTo(map); });
+LAYERS.forEach(l => { map.on("mouseenter", l, () => map.getCanvas().style.cursor = "pointer"); map.on("mouseleave", l, () => map.getCanvas().style.cursor = ""); });
+// scroll story
+const side = document.getElementById("side"); let cur = 0, lockUntil = 0, scrolled = false;
+side.addEventListener("scroll", () => { scrolled = true; }, {passive:true});
+function go(n){ if (n === cur) return; cur = n; const v = CH[n];
+  document.querySelectorAll(".ch").forEach(s => s.classList.toggle("on", +s.dataset.n === n));
+  document.getElementById("chname").textContent = NAMES[n];
+  map.flyTo({center:v.c, zoom:v.z - (small()?0.8:0), pitch:v.p||0, bearing:v.b||0, duration:2200, essential:true}); }
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && scrolled && Date.now() > lockUntil) go(+e.target.dataset.n); }), {root:side, rootMargin:"-8% 0px -82% 0px"});
+document.querySelectorAll(".ch").forEach(s => { io.observe(s); s.addEventListener("click", () => { lockUntil = Date.now() + 2500; s.scrollIntoView({behavior:"smooth", block:"start"}); go(+s.dataset.n); }); });
+})();
+</script>
+</body>
+</html>

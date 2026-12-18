@@ -1,0 +1,1608 @@
+{
+ "version": 8,
+ "name": "NewSpain 1519 (finished)",
+ "metadata": {
+  "pensador:note": "Finished December 18, 2026 from Brad's January 2024 NewSpain style. Upload in Mapbox Studio: New style > Upload."
+ },
+ "center": [
+  -99.06,
+  19.42
+ ],
+ "zoom": 9.8,
+ "bearing": 0,
+ "pitch": 0,
+ "imports": [
+  {
+   "id": "basemap",
+   "url": "mapbox://styles/mapbox/standard",
+   "config": {
+    "lightPreset": "day",
+    "theme": "faded",
+    "font": "Alegreya SC",
+    "showPlaceLabels": true,
+    "showRoadLabels": false,
+    "showPointOfInterestLabels": false,
+    "showTransitLabels": false,
+    "show3dObjects": false
+   }
+  }
+ ],
+ "sources": {
+  "composite": {
+   "type": "vector",
+   "url": "mapbox://btb.d59u8lzn,btb.dogvx800,btb.bzq98a39"
+  },
+  "ns-labels": {
+   "type": "geojson",
+   "data": {
+    "type": "Feature",
+    "properties": {},
+    "geometry": {
+     "type": "Point",
+     "coordinates": [
+      -98.98,
+      19.47
+     ]
+    }
+   }
+  },
+  "dem": {
+   "type": "raster-dem",
+   "url": "mapbox://mapbox.mapbox-terrain-dem-v1",
+   "tileSize": 512
+  }
+ },
+ "glyphs": "mapbox://fonts/mapbox/{fontstack}/{range}.pbf",
+ "projection": {
+  "name": "mercator"
+ },
+ "layers": [
+  {
+   "id": "ns-hillshade",
+   "type": "hillshade",
+   "source": "dem",
+   "slot": "bottom",
+   "maxzoom": 14,
+   "paint": {
+    "hillshade-shadow-color": "#5c3a12",
+    "hillshade-highlight-color": "#fff7e6",
+    "hillshade-accent-color": "#5c3a12",
+    "hillshade-exaggeration": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     0.55,
+     12,
+     0.3
+    ],
+    "hillshade-illumination-direction": 315
+   }
+  },
+  {
+   "id": "ns-lake",
+   "type": "fill",
+   "source": "composite",
+   "source-layer": "map_9-2yn4jh",
+   "slot": "middle",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "!",
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "dike",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "dyke",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ]
+     ]
+    ]
+   ],
+   "paint": {
+    "fill-color": "#4f8fbf",
+    "fill-opacity": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     0.8,
+     13,
+     0.55
+    ]
+   }
+  },
+  {
+   "id": "ns-lake-edge",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_9-2yn4jh",
+   "slot": "middle",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "!",
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "dike",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "dyke",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ]
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#1d5a8a",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.6,
+     13,
+     1.4
+    ]
+   }
+  },
+  {
+   "id": "ns-dike-nezahualcoyotl",
+   "type": "fill",
+   "source": "composite",
+   "source-layer": "map_9-2yn4jh",
+   "slot": "middle",
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "Polygon"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "dike",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "dyke",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "fill-color": "#4a4a4a",
+    "fill-opacity": 0.85
+   }
+  },
+  {
+   "id": "ns-canal-case",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 10,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "canal",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "acequia",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#1d5a8a",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     2.5,
+     15,
+     6
+    ]
+   }
+  },
+  {
+   "id": "ns-canal",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 10,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "canal",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "acequia",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#d8eefa",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.2,
+     15,
+     3.5
+    ]
+   }
+  },
+  {
+   "id": "ns-aqueduct-case",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 10,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "aque",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "pipe",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     3.5,
+     15,
+     7
+    ]
+   }
+  },
+  {
+   "id": "ns-aqueduct",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 10,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "aque",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "pipe",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#0072b2",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     10,
+     1.8,
+     15,
+     3.5
+    ],
+    "line-dasharray": [
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "id": "ns-dike-ahuitzotl",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 9,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "dike",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "dyke",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "paint": {
+    "line-color": "#333333",
+    "line-width": 2.5,
+    "line-dasharray": [
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "id": "ns-causeway-case",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 9,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "causeway",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "causway",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     4,
+     15,
+     10
+    ]
+   }
+  },
+  {
+   "id": "ns-causeway",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "middle",
+   "minzoom": 9,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      ">=",
+      [
+       "index-of",
+       "causeway",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ],
+     [
+      ">=",
+      [
+       "index-of",
+       "causway",
+       [
+        "downcase",
+        [
+         "coalesce",
+         [
+          "get",
+          "name"
+         ],
+         ""
+        ]
+       ]
+      ],
+      0
+     ]
+    ]
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#8a5a00",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     9,
+     2,
+     15,
+     5.5
+    ]
+   }
+  },
+  {
+   "id": "ns-water-sites",
+   "type": "circle",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "top",
+   "minzoom": 12,
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Point"
+   ],
+   "paint": {
+    "circle-radius": 4,
+    "circle-color": "#ffffff",
+    "circle-stroke-color": "#0072b2",
+    "circle-stroke-width": 2
+   }
+  },
+  {
+   "id": "ns-route",
+   "type": "line",
+   "source": "composite",
+   "source-layer": "map_12-4b4gov",
+   "slot": "top",
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "LineString"
+   ],
+   "layout": {
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "paint": {
+    "line-color": "#00866b",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     1.4,
+     10,
+     3
+    ],
+    "line-dasharray": [
+     1,
+     1.6
+    ]
+   }
+  },
+  {
+   "id": "ns-stops",
+   "type": "circle",
+   "source": "composite",
+   "source-layer": "map_12-4b4gov",
+   "slot": "top",
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Point"
+   ],
+   "paint": {
+    "circle-radius": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     3,
+     2.5,
+     10,
+     6
+    ],
+    "circle-color": [
+     "case",
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "?",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "possibl",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "theoriz",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "propos",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "blogger",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "unknown",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "not sure",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ]
+     ],
+     "#ffffff",
+     "#00866b"
+    ],
+    "circle-stroke-color": [
+     "case",
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "?",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "possibl",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "theoriz",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "propos",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "blogger",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "unknown",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "not sure",
+        [
+         "downcase",
+         [
+          "concat",
+          [
+           "coalesce",
+           [
+            "get",
+            "name"
+           ],
+           ""
+          ],
+          " ",
+          [
+           "coalesce",
+           [
+            "get",
+            "description"
+           ],
+           ""
+          ]
+         ]
+        ]
+       ],
+       0
+      ]
+     ],
+     "#00866b",
+     "#ffffff"
+    ],
+    "circle-stroke-width": 1.6
+   }
+  },
+  {
+   "id": "ns-causeway-label",
+   "type": "symbol",
+   "source": "composite",
+   "source-layer": "map_11-7ouh3l",
+   "slot": "top",
+   "minzoom": 12.5,
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "geometry-type"
+     ],
+     "LineString"
+    ],
+    [
+     "any",
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "causeway",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "causway",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ]
+     ],
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "aque",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "pipe",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ]
+     ],
+     [
+      "any",
+      [
+       ">=",
+       [
+        "index-of",
+        "canal",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ],
+      [
+       ">=",
+       [
+        "index-of",
+        "acequia",
+        [
+         "downcase",
+         [
+          "coalesce",
+          [
+           "get",
+           "name"
+          ],
+          ""
+         ]
+        ]
+       ],
+       0
+      ]
+     ]
+    ]
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "DIN Pro Medium",
+     "Arial Unicode MS Regular"
+    ],
+    "text-size": 11,
+    "text-max-angle": 30
+   },
+   "paint": {
+    "text-color": "#4a3200",
+    "text-halo-color": "#ffffff",
+    "text-halo-width": 1.4
+   }
+  },
+  {
+   "id": "ns-stop-label",
+   "type": "symbol",
+   "source": "composite",
+   "source-layer": "map_12-4b4gov",
+   "slot": "top",
+   "minzoom": 7.5,
+   "filter": [
+    "==",
+    [
+     "geometry-type"
+    ],
+    "Point"
+   ],
+   "layout": {
+    "text-field": [
+     "get",
+     "name"
+    ],
+    "text-font": [
+     "DIN Pro Bold",
+     "Arial Unicode MS Bold"
+    ],
+    "text-size": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     7.5,
+     10,
+     12,
+     12.5
+    ],
+    "text-variable-anchor": [
+     "left",
+     "right",
+     "top",
+     "bottom"
+    ],
+    "text-radial-offset": 0.7,
+    "text-justify": "auto",
+    "text-max-width": 9
+   },
+   "paint": {
+    "text-color": "#00513f",
+    "text-halo-color": "#ffffff",
+    "text-halo-width": 1.5
+   }
+  },
+  {
+   "id": "ns-lake-label",
+   "type": "symbol",
+   "source": "ns-labels",
+   "slot": "top",
+   "minzoom": 8.5,
+   "maxzoom": 12.5,
+   "layout": {
+    "text-field": "LAKE TEXCOCO, 1519",
+    "text-font": [
+     "DIN Pro Italic",
+     "Arial Unicode MS Regular"
+    ],
+    "text-size": 13,
+    "text-letter-spacing": 0.25,
+    "text-allow-overlap": true
+   },
+   "paint": {
+    "text-color": "#1d4f7a",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 1
+   }
+  }
+ ]
+}

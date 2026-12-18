@@ -13,10 +13,10 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `trail/` | MapLibre GL JS + PMTiles PWA (Senda: offline trail map, hike log, desert planner) | Live |
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |
 | `white-space/optimyze/`, `the-joint/`, `sprouts/` | Wherobots + deck.gl (brand recipes) | Live |
+| `mapbox-new-spain/` | Mapbox GL JS 3 + Mapbox Studio style (historic route, 3D terrain) | Live |
 | Drive-thru coffee site selection | CARTO Builder | Building |
 | Change Watch | ArcGIS Online / Experience Builder | Next |
 | Beaver survey planning map | Felt | Planned |
-| Historic route story | Mapbox | Planned |
 | Drive the shortlist | Google Maps Platform | Planned |
 | 80-acre land map | QGIS → qgis2web / Leaflet | Planned |
 
@@ -31,3 +31,5 @@ Brand white-space studies (`white-space/`) reuse the coffee pipeline as recipes:
 ## License
 
 All rights reserved, Pensador Solutions LLC. The code and maps here are published to view, not to reuse. Third-party libraries and data keep their own licenses and credits. See `LICENSE`.
+
+The Mapbox piece (`mapbox-new-spain/`) loads Mapbox GL JS and tiles from Mapbox, so it needs a public token in `mapbox-new-spain/config.js`. Use one restricted to this site's URLs. `style.json` is the Studio style (Mapbox Standard import plus three research tilesets).
