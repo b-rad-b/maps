@@ -65,11 +65,12 @@ p{font-size:15px;line-height:1.55;margin:0 0 10px}
  <section class="ch" data-n="3"><div class="kicker">April – August 1519</div><h2>Ulúa, Cempoala and Villa Rica</h2><p>The fleet anchors at San Juan de Ulúa on Holy Thursday. Moctezuma's envoys come with gifts; the Totonacs of Cempoala come with grievances. Cortés founds Villa Rica de la Vera Cruz, sends a ship of treasure to Spain and runs the rest aground.</p></section>
  <section class="ch" data-n="4"><div class="kicker">August – September 1519</div><h2>Up to Tlaxcala</h2><p>From the hot coast to a cold, dry plain over 7,000 feet up. A stone wall marks the frontier of Tlaxcala, and the hardest fighting yet follows. Where exactly the battles were is still argued over: several of the hollow rings here are positions proposed by later historians.</p></section>
  <section class="ch" data-n="5"><div class="kicker">October – November 1519</div><h2>Cholula and the volcanoes</h2><p>The massacre at Cholula, then the climb between Popocatépetl and Iztaccíhuatl, about 11,800 feet, in snow. From the pass the whole Valley of Mexico opens below. Tilt the map to see it.</p></section>
- <section class="ch" data-n="6"><div class="kicker">November 7 – 8, 1519</div><h2>Into the lake</h2><p>Down to Ayotzingo and the lake towns of Tláhuac, then along the causeway to Iztapalapa. The blue is the lake as it was mapped for this project, laid over today's Mexico City.</p></section>
+ <section class="ch" data-n="6"><div class="kicker">November 7 – 8, 1519</div><h2>Into the lake</h2><p>Down to Ayotzingo and the lake towns of Tláhuac, then along the causeway to Iztapalapa. The blue is the lake of 1519 laid over today's Mexico City, rebuilt from lidar ground heights with the city's sinking added back. A solid edge is well pinned down; a dashed or dotted edge is less sure.</p></section>
  <section class="ch" data-n="7"><div class="kicker">November 8, 1519</div><h2>Tenochtitlan</h2><p>Moctezuma meets Cortés on the southern causeway at the fortified gate of Xoloc. The city's causeways (brown), aqueducts from Chapultepec (dashed blue), canals and springs are drawn from the sources and from surviving remains. Tap any of them.</p></section>
  <section class="ch" data-n="8"><div class="kicker">About this map</div><h2>Sources and method</h2>
   <p class="src"><b>Research:</b> stops, routes and waterworks were mapped in 2024 from Bernal Díaz, <i>Historia verdadera</i>; Hernán Cortés, <i>Cartas de relación</i>; Francisco López de Gómara; Hugh Thomas, <i>Conquest</i> (1993); and local historians, with citations in each note. Long sea routes are simplified to about a mile.</p>
-  <p class="src"><b>Basemap:</b> custom style on Mapbox Standard (OpenStreetMap data), Mapbox Terrain DEM for relief and 3D terrain. The 1519 lake is approximate and ignores Mexico City's sinking ground.</p>
+  <p class="src"><b>Basemap:</b> custom style on Mapbox Standard (OpenStreetMap data), Mapbox Terrain DEM for relief and 3D terrain. </p>
+  <p class="src"><b>The lake:</b> traced with Claude (Anthropic) from INEGI 5 m terrain models (airborne lidar, 2007; photo-based models for the northern lakes) after adding back the sinking of the old lakebed, estimated from INEGI Sentinel-1 subsidence maps (2018–2023). About 414 square miles; plausible range 366 to 457. Checked against the causeway landings and shore towns in the research layer. The town islands, Tenochtitlan included, come from the 2024 research, because they no longer stand out in the ground. Solid edge: typically within 300 ft. Dashed: about 1,000 ft. Dotted: half a mile or more.</p>
   <p class="src"><b>Map:</b> Pensador Solutions, December 2026. Web Mercator. Built with Mapbox GL JS 3 and Mapbox Studio.</p></section>
 </aside>
 <div id="mapwrap">
@@ -79,7 +80,8 @@ p{font-size:15px;line-height:1.55;margin:0 0 10px}
   <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#00866b" stroke-width="2.4" stroke-dasharray="2 3.5" stroke-linecap="round"/></svg>Route of the march</li>
   <li><svg width="30" height="14"><circle cx="15" cy="7" r="5" fill="#00866b" stroke="#fff" stroke-width="1.6"/></svg>Camp, meeting or battle</li>
   <li><svg width="30" height="14"><circle cx="15" cy="7" r="5" fill="#fff" stroke="#00866b" stroke-width="1.6"/></svg>Location uncertain</li>
-  <li><svg width="30" height="12"><rect x="1" y="1" width="28" height="10" fill="#4f8fbf" fill-opacity=".8" stroke="#1d5a8a"/></svg>Lake Texcoco, 1519</li>
+  <li><svg width="30" height="12"><rect x="1" y="1" width="28" height="10" fill="#4f8fbf" fill-opacity=".8" stroke="#0b2e4f" stroke-width="1.4"/></svg>The lakes in 1519 (from lidar)</li>
+  <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#0b2e4f" stroke-width="2.2" stroke-dasharray="5 3"/></svg>Lake edge, less certain</li>
   <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#fff" stroke-width="6"/><line x1="1" y1="5" x2="29" y2="5" stroke="#8a5a00" stroke-width="3"/></svg>Causeway</li>
   <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#fff" stroke-width="5"/><line x1="1" y1="5" x2="29" y2="5" stroke="#0072b2" stroke-width="2.4" stroke-dasharray="4 2"/></svg>Aqueduct</li>
   <li><svg width="30" height="10"><line x1="1" y1="5" x2="29" y2="5" stroke="#1d5a8a" stroke-width="4.5"/><line x1="1" y1="5" x2="29" y2="5" stroke="#d8eefa" stroke-width="2.2"/></svg>Canal</li>
@@ -90,6 +92,7 @@ p{font-size:15px;line-height:1.55;margin:0 0 10px}
 </div>
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.js"></script>
 <script src="config.js"></script>
+<script src="lidar.js"></script>
 <script>
 (function(){
 const CH = [
@@ -110,7 +113,20 @@ const map = new mapboxgl.Map({container:"map", style:"style.json", center:CH[0].
 window.__map = map;
 map.addControl(new mapboxgl.NavigationControl({visualizePitch:true}), "top-right");
 map.addControl(new mapboxgl.ScaleControl({maxWidth:110, unit:"imperial"}), "bottom-right");
-map.on("style.load", () => { map.setTerrain({source:"dem", exaggeration:1.4}); });
+map.on("style.load", () => { map.setTerrain({source:"dem", exaggeration:1.4});
+  // 1519 lakes rebuilt from INEGI lidar; they replace the hand-drawn lake polygon of the Studio style
+  const L = window.LIDAR; if (!L) return;
+  ["ns-lake","ns-lake-edge"].forEach(id => map.setLayoutProperty(id, "visibility", "none"));
+  const before = "ns-dike-nezahualcoyotl", add = l => map.addLayer(Object.assign({slot:"middle"}, l), before);
+  map.addSource("lidar-band", {type:"geojson", data:L.band}); map.addSource("lidar-lake", {type:"geojson", data:L.best});
+  map.addSource("lidar-isl", {type:"geojson", data:L.islands}); map.addSource("lidar-shore", {type:"geojson", data:L.shore});
+  add({id:"lidar-band", type:"fill", source:"lidar-band", minzoom:7, paint:{"fill-color":"#a0c8e4", "fill-opacity":.45, "fill-emissive-strength":1}});
+  add({id:"lidar-lake", type:"fill", source:"lidar-lake", minzoom:6, paint:{"fill-color":"#4f8fbf", "fill-opacity":.8, "fill-emissive-strength":1}});
+  add({id:"lidar-isl", type:"fill", source:"lidar-isl", minzoom:8, paint:{"fill-color":"#efe9d8", "fill-opacity":.9, "fill-emissive-strength":1}});
+  const w = ["interpolate",["linear"],["zoom"],8,.8,11,2,13,2.6], sh = (id, c, dash) => add({id, type:"line", source:"lidar-shore", minzoom:8, filter:["==",["get","conf"],c],
+    paint:Object.assign({"line-color":"#0b2e4f", "line-width":w, "line-emissive-strength":1}, dash ? {"line-dasharray":dash} : {})});
+  sh("lidar-shore-low", "low", [.5,2]); sh("lidar-shore-medium", "medium", [3,1.6]); sh("lidar-shore-high", "high");
+});
 // popups with the research note behind each feature (notes were written in Google My Maps; strip their HTML)
 const clean = h => { const d = document.createElement("div"); d.innerHTML = String(h||"").replace(/^\{"@type":"html","value":"([\s\S]*)"\}$/, "$1").replace(/<img[^>]*>/g, " ").replace(/<br\s*\/?>/g, "\n");
   return d.textContent.replace(/\n\s*\n+/g, "\n").trim(); };
