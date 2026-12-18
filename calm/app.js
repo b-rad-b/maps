@@ -9,7 +9,7 @@
 
   /* ---------- storage ---------- */
   const KEY = { settings: 'vaiven.settings.v1', log: 'vaiven.log.v1', seen: 'vaiven.seenIntro.v1' };
-  const DEFAULTS = { stim: 'light', speed: 'slow', len: 16, beat: 'off', volume: 40, cue: '', freeSeconds: 60 };
+  const DEFAULTS = { look: 'globe', stim: 'light', speed: 'slow', len: 16, beat: 'off', volume: 40, cue: '', freeSeconds: 60 };
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode or full */ } };
   let settings = Object.assign({}, DEFAULTS, load(KEY.settings, {}));
@@ -73,11 +73,13 @@
     if (settings.beat !== 'off' && !E.beatPlaying()) E.beatOn(BEAT_HZ[settings.beat], settings.volume);
     const bar = $app.querySelector('.bar > i');
     const count = $app.querySelector('[data-count]');
+    const gc = $app.querySelector('.dot canvas');
+    if (gc) E.startGlobe(gc);
     E.startSet({
       track: $app.querySelector('.track'), dot: $app.querySelector('.dot'),
       stim: settings.stim, speed: settings.speed, passes, volume: settings.volume,
       onPass: (n, total) => { if (bar) bar.style.width = Math.min(100, (n / total) * 100) + '%'; if (count) count.textContent = Math.min(n, total); },
-      onDone: () => { E.beatOff(); session.sets += 1; go('check'); }
+      onDone: () => { E.stopGlobe(); E.beatOff(); session.sets += 1; go('check'); }
     });
   }
 
@@ -201,11 +203,11 @@
 
     set: () => {
       const s = cur(); const passes = s.free ? Math.max(4, Math.round(settings.freeSeconds / E.SPEEDS[settings.speed])) : settings.len;
-      const tip = settings.stim === 'tones' ? 'Close your eyes if you like and listen to the tones, left and right.' : 'Follow the light with your eyes. Keep your head still and hold the picture loosely.';
+      const tip = settings.stim === 'tones' ? 'Close your eyes if you like and listen to the tones, left and right.' : 'Follow the ' + (settings.look === 'globe' ? 'globe' : 'light') + ' with your eyes. Keep your head still and hold the picture loosely.';
       return header(P[session.key].name) + `
       <section class="setview grow">
         <p class="muted center-text">${tip}</p>
-        <div class="track${settings.stim === 'tones' ? ' quiet' : ''}"><div class="rail"></div><div class="dot"></div></div>
+        <div class="track${settings.stim === 'tones' ? ' quiet' : ''}"><div class="rail"></div><div class="dot${settings.look === 'globe' ? ' globe' : ''}">${settings.look === 'globe' ? '<canvas aria-hidden="true"></canvas>' : ''}</div></div>
         <div class="progress"><span class="small muted">Pass <span data-count>0</span> of ${passes}</span><div class="bar"><i></i></div></div>
         <p class="small muted center-text landscape-tip">Tip: turn your phone sideways for a wider sweep.</p>
       </section>`;
@@ -273,6 +275,7 @@
         <button class="back" data-act="go" data-to="home">← Home</button>
         <h2>Settings</h2>
         <div class="group"><span class="glabel">Stimulation</span><div class="opts">${opt('stim', 'light', 'Light')}${opt('stim', 'tones', 'Tones')}${opt('stim', 'both', 'Both')}</div></div>
+        <div class="group"><span class="glabel">Light style</span><div class="opts">${opt('look', 'globe', 'Spinning globe')}${opt('look', 'glow', 'Glowing ball')}</div></div>
         <div class="group"><span class="glabel">Speed</span><div class="opts">${opt('speed', 'slow', 'Slow')}${opt('speed', 'medium', 'Medium')}${opt('speed', 'faster', 'Faster')}</div></div>
         <div class="group"><span class="glabel">Set length</span><div class="opts">${opt('len', 12, '12 passes')}${opt('len', 16, '16')}${opt('len', 24, '24')}</div></div>
         <div class="group"><span class="glabel">Calming sound under sets (headphones)</span><div class="opts">${opt('beat', 'off', 'Off')}${opt('beat', 'theta', 'Deep 6 Hz')}${opt('beat', 'alpha', 'Light 10 Hz')}</div></div>

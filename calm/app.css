@@ -124,3 +124,7 @@ td:last-child, th:last-child { text-align: right; font-variant-numeric: tabular-
 
 @media (min-width: 900px) { .pad { padding-top: 48px; } .track { margin: 0 6vw; height: 140px; } .rail { top: 69px; } .dot { top: 38px; width: 64px; height: 64px; } }
 .nowrap { white-space: nowrap; }
+.dot.globe { background: transparent; box-shadow: 0 0 30px rgba(159,211,207,.35); }
+.dot canvas { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.dot.globe { width: 68px; height: 68px; top: 26px; }
+@media (min-width: 900px) { .dot.globe { width: 88px; height: 88px; top: 26px; } }
