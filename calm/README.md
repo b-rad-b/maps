@@ -9,6 +9,7 @@ A personal, offline-capable web app for a daily calming practice: slow bilateral
 - Timing: one pass = 1.1 s (slow), 0.85 s (medium) or 0.6 s (faster); default set = 16 passes (~18 s). Pendulum easing.
 - Tones: 330 Hz sine, 0.26 s, panned hard left/right at each end of a pass.
 - Calming sound: 200 Hz left / 206 or 210 Hz right (6 Hz or 10 Hz beat), fades in over 3 s at low gain, only during sets and the breathing pacer. Described as a relaxing sound, not brainwave entrainment.
+- Light style: spinning globe (default) or glowing ball. The globe is an orthographic projection drawn on a canvas each frame from `earth.png` (Natural Earth 1:110m land, public domain, equirectangular 1024×512), tilted 23.4°, one turn per 14 s, west to east, starting centred on Tucson.
 - `noindex`, not linked from the portfolio landing page.
 
 Spec and evidence notes are in Brad's project (Vaivén calm practice app spec).

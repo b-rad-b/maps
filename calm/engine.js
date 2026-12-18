@@ -154,8 +154,67 @@
   /** Stop everything at once: movement, tones and the calming sound. */
   function stopAll() {
     stopSet();
+    stopGlobe();
     beatOff(0.15);
   }
 
-  window.Engine = { SPEEDS, startSet, stopSet, stopAll, tone, beatOn, beatOff, beatPlaying, keepAwake, letSleep, unlockAudio: audio };
+  /* ---------- Spinning globe (optional look for the light) ----------
+     Orthographic projection drawn per frame onto a small canvas inside the dot.
+     Texture: Natural Earth 1:110m land (public domain), rasterised to earth.png. */
+  let tex = null, texW = 0, texH = 0, globeRun = null;
+  function loadGlobe() {
+    if (tex || loadGlobe.p) return loadGlobe.p;
+    loadGlobe.p = new Promise((res) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = texW = img.width; c.height = texH = img.height;
+        const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+        tex = g.getImageData(0, 0, texW, texH).data; res();
+      };
+      img.onerror = () => res();
+      img.src = 'earth.png';
+    });
+    return loadGlobe.p;
+  }
+  const TILT = 23.4 * Math.PI / 180, SPIN_SECONDS = 14;
+  // Earth turns west to east, so the longitude facing the viewer decreases over time. Starts centred on Tucson (110.9° W).
+  const START_LON = -110.9 * Math.PI / 180;
+  function drawGlobe(canvas, lon0) {
+    const n = canvas.width, g = canvas.getContext('2d'), out = g.createImageData(n, n), o = out.data;
+    const r = n / 2, ct = Math.cos(TILT), st = Math.sin(TILT);
+    for (let j = 0; j < n; j++) {
+      const y = (r - j - 0.5) / r;
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5 - r) / r, rr = x * x + y * y;
+        if (rr > 1) continue;
+        const z = Math.sqrt(1 - rr);
+        // un-tilt (rotate about the x axis), then to lat/lon
+        const y2 = y * ct + z * st, z2 = -y * st + z * ct;
+        const lat = Math.asin(y2), lon = Math.atan2(x, z2) + lon0;
+        let u = ((lon / (2 * Math.PI) + 0.5) % 1 + 1) % 1, v = 0.5 - lat / Math.PI;
+        const ti = ((Math.min(texH - 1, (v * texH) | 0) * texW) + ((u * texW) | 0)) * 4;
+        // soft light from the upper left, gentle edge darkening
+        const shade = 0.35 + 0.65 * Math.max(0, -0.45 * x + 0.5 * y + 0.74 * z);
+        const edge = Math.min(1, (1 - Math.sqrt(rr)) * r * 0.9); // 1-px antialiased rim
+        const k = (j * n + i) * 4;
+        o[k] = tex[ti] * shade; o[k + 1] = tex[ti + 1] * shade; o[k + 2] = tex[ti + 2] * shade; o[k + 3] = 255 * edge;
+      }
+    }
+    g.putImageData(out, 0, 0);
+  }
+  function startGlobe(canvas) {
+    stopGlobe();
+    const run = { raf: 0 }; globeRun = run;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = canvas.height = Math.round(canvas.clientWidth * dpr) || 96;
+    loadGlobe().then(() => {
+      if (!tex || globeRun !== run) return;
+      const t0 = performance.now();
+      const f = (now) => { if (globeRun !== run) return; drawGlobe(canvas, START_LON - ((now - t0) / 1000 / SPIN_SECONDS) * 2 * Math.PI); run.raf = requestAnimationFrame(f); };
+      run.raf = requestAnimationFrame(f);
+    });
+  }
+  function stopGlobe() { if (globeRun) cancelAnimationFrame(globeRun.raf); globeRun = null; }
+
+  window.Engine = { SPEEDS, startSet, stopSet, stopAll, tone, beatOn, beatOff, beatPlaying, keepAwake, letSleep, unlockAudio: audio, startGlobe, stopGlobe, loadGlobe };
 })();
