@@ -13,7 +13,7 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `trail/` | MapLibre GL JS + PMTiles PWA (Senda: offline trail map, hike log, desert planner) | Live |
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |
 | `white-space/optimyze/`, `the-joint/`, `sprouts/` | Wherobots + deck.gl (brand recipes) | Live |
-| `mapbox-new-spain/` | Mapbox GL JS 3 + Mapbox Studio style (historic route, 3D terrain) | Live once `config.js` has a URL-restricted token |
+| `mapbox-new-spain/` | Mapbox GL JS 3 + Mapbox Studio style (historic route, 3D terrain) | Live |
 | Drive-thru coffee site selection | CARTO Builder | Building |
 | Change Watch | ArcGIS Online / Experience Builder | Next |
 | Beaver survey planning map | Felt | Planned |
