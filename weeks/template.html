@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four thousand weeks 2027</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="A 2027 calendar with one short idea, practice, question or quote for every day, inspired by Oliver Burkeman's book Four Thousand Weeks. Twelve monthly themes run from accepting limits to rest, patience and shared time. It shows today's entry, a strip of the year's 52 weeks, and month grids that print one month per landscape page. A daily reflection calendar or page-a-day planner.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout idea: a ledger of weeks. Seven ruled columns, one row per week, a saffron mark on today. */
+  --paper:#eef1f3; --card:#ffffff; --ink:#14202d; --muted:#566373; --line:#c9d1d8;
+  --accent:#0d6466; --sun:#e2a40c; --sun-ink:#3b2a00;
+  --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"IBM Plex Sans","Segoe UI",Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --paper:#0f151b; --card:#172029; --ink:#e7ecf0; --muted:#9daab6; --line:#2c3945;
+  --accent:#63c7c0; --sun:#f0b429; --sun-ink:#2a1e00; color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --paper:#0f151b; --card:#172029; --ink:#e7ecf0; --muted:#9daab6; --line:#2c3945;
+  --accent:#63c7c0; --sun:#f0b429; --sun-ink:#2a1e00; color-scheme:dark;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--body);-webkit-text-size-adjust:100%}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 20px 56px;display:flex;flex-direction:column;gap:36px}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.02;letter-spacing:-.01em}
+h1 .yr{color:var(--accent);font-variant-numeric:tabular-nums}
+p{margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:start}
+.intro{display:flex;flex-direction:column;gap:14px}
+.intro .lede{font-size:17px;max-width:52ch;color:var(--ink)}
+.intro .how{color:var(--muted);max-width:58ch}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted)}
+.key b{font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+.today{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--sun);padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.today .lab{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.today .entry h3{font-size:26px;line-height:1.15}
+.today .entry p{font-size:17px;max-width:60ch}
+.today .entry blockquote{font-size:26px;line-height:1.2}
+.today .entry .src{font-size:14px}
+.today .entry .tr{font-size:15px}
+.today .entry{display:flex;flex-direction:column;gap:6px}
+.today .entry header{display:none}
+.weeks{display:grid;grid-template-columns:repeat(26,1fr);gap:4px;max-width:520px}
+.weeks i{aspect-ratio:1;border:1.5px solid var(--muted);border-radius:50%}
+.weeks i.done{background:var(--ink);border-color:var(--ink)}
+.weeks i.now{background:var(--sun);border-color:var(--sun)}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.life{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.life input{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:4px 6px}
+.life output{color:var(--ink);font-weight:500;flex-basis:100%}
+nav.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+nav.months a{background:var(--card);padding:9px 10px;text-decoration:none;color:var(--ink);display:flex;flex-direction:column;gap:1px;min-width:0}
+nav.months a:hover{background:var(--paper)}
+nav.months b{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+nav.months span{font-family:var(--display);font-size:15px;line-height:1.2}
+.month{display:flex;flex-direction:column;gap:8px;scroll-margin-top:12px}
+.mhead{display:grid;grid-template-columns:auto 1fr auto;gap:6px 20px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:6px}
+.mhead h2{font-size:34px;line-height:1}
+.mhead .yr{color:var(--muted);font-weight:400}
+.mhead .theme{color:var(--muted)} .mhead .theme b{color:var(--ink);font-weight:600}
+.mhead .span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wdrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wdrow span{padding:0 8px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.day{background:var(--card);padding:7px 8px 10px;min-height:128px;display:flex;flex-direction:column;gap:3px;min-width:0;font-size:12.5px;line-height:1.38}
+.day.blank{background:var(--paper)}
+.day header{display:flex;align-items:baseline;gap:6px}
+.day .num{font-family:var(--display);font-size:21px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.day .wd{display:none;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.day .kind{margin-left:auto;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.day.k-p .kind,.day.k-u .kind{color:var(--accent);font-weight:600}
+.day h3{font-size:15.5px;line-height:1.18}
+.day blockquote,.entry blockquote{margin:0;font-family:var(--display);font-style:italic;font-size:15px;line-height:1.25}
+.day blockquote::before,.entry blockquote::before{content:"\201C"} .day blockquote::after,.entry blockquote::after{content:"\201D"}
+.day .src,.entry .src{color:var(--muted);font-size:11.5px}
+.day .src::before,.entry .src::before{content:"\2014\00a0"}
+.day .tr{font-size:11.5px}
+.day.k-q{background:color-mix(in srgb,var(--card) 88%,var(--accent))}
+.day.is-today{box-shadow:inset 0 5px 0 var(--sun)}
+.pfoot{display:none}
+.notes{border-top:2px solid var(--ink);padding-top:14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 40px;color:var(--muted);font-size:13.5px}
+.notes h2{grid-column:1/-1;font-size:24px;color:var(--ink)}
+.notes h3{font-family:var(--body);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+.notes p{max-width:65ch}
+@media screen and (max-width:1040px){
+  .top{grid-template-columns:1fr}
+  nav.months{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .wdrow,.day.blank{display:none}
+  .grid{grid-template-columns:1fr}
+  .day{min-height:0;font-size:15px;padding:12px 14px 14px;line-height:1.45}
+  .day .wd{display:inline}
+  .day h3{font-size:19px} .day blockquote{font-size:19px} .day .src,.day .tr{font-size:13px}
+  .mhead{grid-template-columns:1fr} .mhead h2{font-size:30px}
+  .notes{grid-template-columns:1fr}
+}
+@media screen and (max-width:420px){nav.months{grid-template-columns:repeat(2,minmax(0,1fr))}.weeks{grid-template-columns:repeat(13,1fr)}}
+@page{size:11in 8.5in;margin:.34in .38in}
+@media print{
+  :root,:root[data-theme="dark"],:root:not([data-theme="light"]){--paper:#fff;--card:#fff;--ink:#111a24;--muted:#4b5764;--line:#aab3bb;--accent:#0b5557;--sun:#e2a40c;color-scheme:light}
+  body{font-size:9pt}
+  .wrap{max-width:none;padding:0;display:block}
+  .today,.screen-only{display:none!important}
+  .top{display:block;height:7.8in;break-after:page;padding:.9in .6in 0}
+  h1{font-size:60pt}
+  .intro{gap:16pt} .intro .lede{font-size:15pt;max-width:46em} .intro .how{font-size:11pt;max-width:56em}
+  .key{font-size:10pt} .key b{font-size:8pt}
+  nav.months{margin-top:26pt;grid-template-columns:repeat(4,1fr)}
+  nav.months a{padding:8pt 10pt} nav.months b{font-size:7.5pt} nav.months span{font-size:12pt}
+  .month{height:7.8in;break-after:page;break-inside:avoid;gap:3pt}
+  .mhead{padding-bottom:3pt;border-bottom-width:1.2pt}
+  .mhead h2{font-size:22pt} .mhead .theme{font-size:9pt} .mhead .span{font-size:7.5pt}
+  .wdrow{display:grid;font-size:6.8pt} .wdrow span{padding:0 4pt}
+  .grid{flex:1;grid-auto-rows:1fr;min-height:0;border-color:var(--line);grid-template-columns:repeat(7,minmax(0,1fr))}
+  .day,.day.blank{display:flex;min-height:0;overflow:hidden;padding:3pt 4.5pt 2pt;gap:1.2pt;font-size:7pt;line-height:1.24}
+  .day.blank{background:#f1f3f5}
+  .day .wd{display:none}
+  .day .num{font-size:12.5pt} .day .kind{font-size:5.6pt}
+  .day h3{font-size:8.9pt;line-height:1.1} .day blockquote{font-size:8.7pt;line-height:1.17}
+  .day .src,.day .tr{font-size:6.5pt;line-height:1.2}
+  .day.k-q{background:#eef3f3}
+  .day.is-today{box-shadow:none}
+  .month.rows6 .day{font-size:6.75pt;line-height:1.2} .month.rows6 .day .num{font-size:11pt}
+  .month.rows6 .day h3{font-size:8.4pt} .month.rows6 .day blockquote{font-size:8.2pt}
+  .pfoot{display:block;font-size:6.5pt;color:var(--muted);text-align:right}
+  .notes{break-before:page;font-size:9.5pt;padding:.5in .6in 0;border:0}
+  .notes h2{font-size:22pt} .notes h3{font-size:8pt}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+  <div class="intro">
+    <h1>Four thousand weeks, <span class="yr">2027</span></h1>
+    <p class="lede">A human life runs to about four thousand weeks. This calendar spends fifty-two of them with one small thing a day: an idea, a practice, a question or a quote.</p>
+    <p class="how">It follows the argument of Oliver Burkeman’s <i>Four Thousand Weeks: Time Management for Mortals</i>, one theme a month, from accepting the limit in January to doing the next necessary thing in December. Read the day’s entry in the morning. Do the practices. Leave the questions open.</p>
+    <p class="key"><span><b>Idea</b> a concept from the book, in plain words</span><span><b>Practice</b> something to try today</span><span><b>Question</b> something to sit with</span><span><b>Quote</b> a line worth keeping</span></p>
+    <nav class="months" aria-label="Months and themes"><!--NAV--></nav>
+  </div>
+  <aside class="today" aria-live="polite">
+    <div class="lab"><span id="t-when">January 1, 2027</span><span id="t-count"></span></div>
+    <div class="entry" id="t-entry"></div>
+    <div class="weeks" id="t-weeks" role="img" aria-label="The 52 weeks of 2027"></div>
+    <p class="count" id="t-weeksline">2027 is 52 weeks and one day long.</p>
+    <div class="life">
+      <label for="birth">Your birth date (optional, stays in this browser)</label>
+      <input type="date" id="birth" max="2027-12-31">
+      <output id="lifeout" for="birth"></output>
+    </div>
+  </aside>
+</div>
+<!--MONTHS-->
+<section class="notes">
+  <h2>Notes and sources</h2>
+  <div><h3>What this is</h3><p>365 entries for 2027, grouped into twelve monthly themes that track the order of the book’s argument. Entries marked Idea, Practice and Question are original paraphrases and prompts. They are not Burkeman’s wording, and any oversimplification is this calendar’s.</p></div>
+  <div><h3>Source book</h3><p>Oliver Burkeman, <i>Four Thousand Weeks: Time Management for Mortals</i> (2021). The stories and terms credited in entries (the efficiency trap, cosmic insignificance therapy, stay on the bus, the five questions in early December and others) come from it. Read the book for the full argument.</p></div>
+  <div><h3>Quotes</h3><p>Each quote names its author and work. Translations: Seneca’s essay by C.D.N. Costa and his letter by R.M. Gummere, Marcus Aurelius by Gregory Hays, Rilke by M.D. Herter Norton, Psalm 90 from the NIV, Ecclesiastes from the King James Version. English glosses of the Spanish and Latin lines are plain working translations. The Pascal line is the common English paraphrase of <i>Pensées</i> 139.</p></div>
+  <div><h3>The numbers</h3><p>Eighty years is about 4,170 weeks, so “four thousand” is a round figure for roughly 77 years. 2027 has 365 days, which is 52 weeks and one day. Dates and weekdays were generated by script and checked against known 2027 dates. Compiled with Claude, December 2026. A personal, non-commercial project. <a href="four-thousand-weeks-2027-calendar.pdf">Printable PDF</a>.</p></div>
+</section>
+</div>
+<script>
+(function(){
+  var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var now=new Date(), y=now.getFullYear(), m, d, note='';
+  if(y<2027){m=1;d=1;var days=Math.ceil((new Date(2027,0,1)-new Date(y,now.getMonth(),now.getDate()))/864e5);note='2027 starts in '+days+(days===1?' day':' days')+' · preview';}
+  else if(y>2027){m=12;d=31;note='2027 is over · last entry';}
+  else{m=now.getMonth()+1;d=now.getDate();}
+  var id='d-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  var cell=document.getElementById(id);
+  if(!cell)return;
+  var doy=+cell.dataset.doy;
+  if(y===2027)cell.classList.add('is-today');
+  document.getElementById('t-when').textContent=(y===2027?'Today · ':'')+cell.dataset.date+', 2027';
+  document.getElementById('t-count').textContent=note||('Day '+doy+' of 365 · '+(365-doy)+' left');
+  document.getElementById('t-entry').innerHTML=cell.innerHTML;
+  var wk=Math.min(52,Math.ceil(doy/7)), box=document.getElementById('t-weeks'), h='';
+  for(var i=1;i<=52;i++)h+='<i class="'+(y===2027?(i<wk?'done':i===wk?'now':''):(y>2027?'done':''))+'"></i>';
+  box.innerHTML=h;
+  if(y===2027)document.getElementById('t-weeksline').textContent='Week '+wk+' of 52 this year. Each dot is one week.';
+  var inp=document.getElementById('birth'), out=document.getElementById('lifeout');
+  function life(){
+    var v=inp.value; if(!v){out.textContent='';return;}
+    var p=v.split('-'), b=new Date(+p[0],+p[1]-1,+p[2]), ref=(y===2027)?now:new Date(2027,0,1);
+    var lived=Math.floor((ref-b)/(7*864e5));
+    if(!(lived>=0)){out.textContent='';return;}
+    var left=4000-lived, when=(y===2027)?'This is':'January 1, 2027 falls in';
+    out.textContent=when+' week '+(lived+1).toLocaleString()+' of your life. '+(left>0?'Out of a round 4,000, about '+left.toLocaleString()+' are still ahead.':'You are past 4,000. Every week now is extra.');
+  }
+  try{var s=localStorage.getItem('ftw-birth'); if(s)inp.value=s;}catch(e){}
+  inp.addEventListener('change',function(){try{localStorage.setItem('ftw-birth',inp.value);}catch(e){} life();});
+  life();
+})();
+</script>
+</body>
+</html>
