@@ -3,15 +3,20 @@
    (Open-Meteo, CC BY 4.0) and the bundled ZIP table (data/zcta.txt, US Census 2024 gazetteer). */
 (function () {
   'use strict';
-  const S = window.Sky, KEY = 'daymoon.v1', DAY = 86400000;
+  const S = window.Sky, D = window.Dose, KEY = 'daymoon.v1', DAY = 86400000;
   const VAIL = { label: 'Vail, AZ', lat: 32.0476, lon: -110.712, tz: 'America/Phoenix', elev: 980 };
   const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   // ---------- state ----------
-  let st = { loc: VAIL, saved: [VAIL], uv: null };
+  let st = { loc: VAIL, saved: [VAIL], uv: null, profiles: [{ id: 'p1', name: 'Brad', age: null, type: null, goal: 600 }], activeId: 'p1', sessions: [], live: null, preset: 1, sunscreen: false };
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.loc) st = Object.assign(st, raw); } catch (e) { /* first run */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
-  let tab = 'today', calOffset = 0, msg = '', cache = {};
+  let tab = 'today', calOffset = 0, msg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
+  const prof = () => st.profiles.find((p) => p.id === st.activeId) || st.profiles[0];
+  const typeLabel = (p) => (p.type ? 'Type ' + D.TYPES[p.type - 1][0] : 'Type II assumed');
+  const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+  const todays = (pid) => st.sessions.filter((s) => s.pid === pid && isToday(s.start));
+  const params = (p, o) => ({ type: p.type, age: p.age, frac: D.PRESETS[o.preset].frac, sunscreen: o.sunscreen });
 
   // ---------- helpers ----------
   const $ = (id) => document.getElementById(id);
@@ -38,10 +43,10 @@
   const uvWord = (u) => (u < 3 ? 'low' : u < 6 ? 'moderate' : u < 8 ? 'high' : u < 11 ? 'very high' : 'extreme'); // WHO exposure categories
 
   // ---------- UV forecast (optional, cached one hour) ----------
-  function uvNow(now, sunAlt) {
+  function uvAt(t, sunAlt) {
     const u = st.uv;
     if (u && u.key === locKey() && u.t && u.t.length) {
-      const x = now.getTime() / 1000;
+      const x = t.getTime() / 1000;
       for (let i = 0; i < u.t.length - 1; i++) {
         if (x >= u.t[i] && x <= u.t[i + 1] && u.v[i] != null && u.v[i + 1] != null) {
           const k = (x - u.t[i]) / (u.t[i + 1] - u.t[i]);
@@ -49,7 +54,16 @@
         }
       }
     }
+    if (sunAlt === undefined) sunAlt = S.sunAltitude(t, st.loc.lat, st.loc.lon);
     return { uvi: S.clearSkyUVI(sunAlt, st.loc.elev), source: 'Clear-sky estimate, no cloud data' };
+  }
+  const uvNow = uvAt;
+  // Totals for the active profile today, including a running session
+  function liveCalc(now) {
+    const p = prof(), done = todays(p.id), base = { iu: done.reduce((s, x) => s + x.iu, 0), burn: done.reduce((s, x) => s + x.burn, 0) };
+    let run = null;
+    if (st.live && st.live.pid === p.id) run = D.integrate(new Date(st.live.start), now, (t) => uvAt(t).uvi, (t) => S.sunAltitude(t, st.loc.lat, st.loc.lon), params(p, st.live), base.burn);
+    return { p, base, run, iu: base.iu + (run ? run.iu : 0), burn: run ? run.burn : base.burn };
   }
   function fetchUv(force) {
     const key = locKey();
@@ -73,14 +87,14 @@
     const W = 342, H = 92, top = 12, maxAlt = Math.max(sd.noonAlt, 35) + 2;
     const x = (t) => (t - from) / (to - from) * W, y = (a) => H - Math.max(a, 0) / maxAlt * (H - top);
     const pts = S.sunCurve(from, to, st.loc.lat, st.loc.lon, 48).map((p) => x(p.t).toFixed(1) + ' ' + y(p.alt).toFixed(1)).join(' L');
-    const line = (alt, text) => `<line x1="0" y1="${y(alt).toFixed(1)}" x2="${W}" y2="${y(alt).toFixed(1)}" stroke="#A9B6CC" stroke-width="1" stroke-dasharray="3 4"/><text x="2" y="${(y(alt) - 4).toFixed(1)}" fill="#A9B6CC" font-size="11">${text}</text>`;
+    const line = (alt, text) => `<line x1="0" y1="${y(alt).toFixed(1)}" x2="${W}" y2="${y(alt).toFixed(1)}" stroke="#A9B6CC" stroke-width="1" stroke-dasharray="3 4"/><text x="2" y="${(y(alt) - 4).toFixed(1)}" fill="#A9B6CC" font-size="11" paint-order="stroke" stroke="#18243A" stroke-width="4">${text}</text>`;
     const win = sd.up30 && sd.down30 ? `<rect x="${x(sd.up30).toFixed(1)}" y="${top}" width="${(x(sd.down30) - x(sd.up30)).toFixed(1)}" height="${H - top}" fill="#F6B93B" opacity=".2"/>` : '';
     const nowAlt = S.sunAltitude(now, st.loc.lat, st.loc.lon);
     const mark = now > from && now < to ? `<line x1="${x(now).toFixed(1)}" y1="${top}" x2="${x(now).toFixed(1)}" y2="${H}" stroke="#F2F5FA" stroke-width="1"/><circle cx="${x(now).toFixed(1)}" cy="${y(nowAlt).toFixed(1)}" r="7" fill="#F6B93B" stroke="#0E1726" stroke-width="2"/>` : '';
     const tick = (t, text, anchor) => (t ? `<text x="${Math.min(W - 2, Math.max(2, x(t))).toFixed(1)}" y="${H + 16}" text-anchor="${anchor}" fill="#A9B6CC" font-size="11">${text}</text>` : '');
     return `<svg viewBox="0 0 ${W} ${H + 20}" width="100%" role="img" aria-label="Sun height through the day. Peak ${sd.noonAlt.toFixed(1)} degrees at ${time(sd.noon)}.">${win}${line(30, '30° vitamin D line')}${line(10, '10°')}
       <line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#2A3A56" stroke-width="2"/><path d="M${pts}" fill="none" stroke="#F6B93B" stroke-width="2.5"/>${mark}
-      ${tick(sd.sunrise, time(sd.sunrise), 'middle')}${tick(sd.noon, 'noon ' + time(sd.noon), 'middle')}${tick(sd.sunset, time(sd.sunset), 'middle')}</svg>`;
+      ${tick(sd.sunrise, time(sd.sunrise), 'start')}${tick(sd.noon, 'noon ' + time(sd.noon), 'middle')}${tick(sd.sunset, time(sd.sunset), 'end')}</svg>`;
   }
   function plan(sd) {
     const it = (color, name, when, text, tag) => `<div class="it"><span class="dot" style="background:${color}"></span><div><div class="row"><strong>${name}</strong><span class="when" style="color:${color}">${when}</span></div><div class="sm">${text}</div><div class="tag">${tag}</div></div></div>`;
@@ -102,20 +116,25 @@
     else if (now < sd.up30) status = 'Vitamin D window opens at ' + time(sd.up30) + '.';
     else if (now <= sd.down30) status = 'In the vitamin D window until ' + time(sd.down30) + '.';
     else status = 'Today\u2019s vitamin D window closed at ' + time(sd.down30) + '.';
-    const up = mrs.rise && mrs.set && mrs.set < mrs.rise;
+    const up = mrs.rise && mrs.set && mrs.set < mrs.rise, lc = liveCalc(now), rate = D.iuPerMin(uv.uvi, alt, params(lc.p, { preset: st.preset, sunscreen: false }));
     return `<div class="row"><div><div class="lab">${fmt(now, { weekday: 'short', month: 'short', day: 'numeric' })} · ${time(now)}</div><h1>${esc(L.label)}</h1></div>
         <button class="pill" data-tab="settings">Change place</button></div>
-      <div class="card"><div class="stats">
-        <div><div class="lab">UV index now</div><div class="num">${uv.uvi.toFixed(1)} <span class="sm">${uvWord(uv.uvi)}</span></div></div>
-        <div><div class="lab">Sun height</div><div class="num">${alt > 0 ? alt.toFixed(0) + '°' : 'Down'}</div></div></div>
-        <div style="margin-top:10px;font-weight:600" class="sunc">${status}</div><div class="xs" style="margin-top:4px">${uv.source}</div></div>
+      <div class="card" style="display:flex;gap:16px;align-items:center">
+        <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="${Math.round(lc.iu)} of ${lc.p.goal} IU today"><circle cx="62" cy="62" r="54" fill="none" stroke="#2A3A56" stroke-width="10"/>
+          ${lc.iu >= 1 ? `<circle cx="62" cy="62" r="54" fill="none" stroke="#F6B93B" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(339.3 * Math.min(1, lc.iu / lc.p.goal)).toFixed(1)} 339.3" transform="rotate(-90 62 62)"/>` : ''}
+          <text x="62" y="60" text-anchor="middle" fill="#F2F5FA" font-size="26" font-weight="600">${Math.round(lc.iu).toLocaleString()}</text><text x="62" y="80" text-anchor="middle" fill="#A9B6CC" font-size="12">of ${lc.p.goal.toLocaleString()} IU</text></svg>
+        <div style="display:flex;flex-direction:column;gap:6px"><div><div class="lab">UV index now</div><div class="num">${uv.uvi.toFixed(1)} <span class="sm">${uvWord(uv.uvi)}</span></div></div>
+          <div><div class="lab">Sun height</div><div class="num">${alt > 0 ? alt.toFixed(0) + '°' : 'Down'}</div></div>
+          <div class="sm">${rate >= 0.5 ? 'About ' + Math.round(rate) + ' IU a minute in ' + D.PRESETS[st.preset].name.toLowerCase() : 'No vitamin D from the sun right now'}</div></div></div>
+      <div class="card" style="padding:12px 16px"><div style="font-weight:600" class="sunc">${status}</div><div class="xs" style="margin-top:4px">${uv.source} · ${esc(lc.p.name)}, ${typeLabel(lc.p)}</div></div>
+      <button class="cta" data-tab="session">${st.live ? 'Session running: open timer' : 'Start sun session'}</button>
       <div class="card"><div class="row"><div class="lab">Vitamin D window</div><div class="when sunc" style="font-size:14px;font-weight:600">${sd.up30 ? span(sd.up30, sd.down30) : 'None today'}</div></div>
         <div style="margin-top:8px">${chart(sd, now)}</div><div class="sm" style="margin-top:6px">Peak sun height today is ${sd.noonAlt.toFixed(1)}° at ${time(sd.noon)}.</div></div>
       <div class="card"><div class="lab">Light plan today</div><div class="plan">${plan(sd)}</div></div>
       <button class="card" data-tab="moon">${moonSvg(ms.fraction, ms.waxing, 44)}<span><span class="lab" style="display:block">Tonight</span>
         <span style="font-size:16px;font-weight:600;display:block">${ms.name}, ${Math.round(ms.fraction * 100)}% lit</span>
         <span class="sm">${up ? 'Sets ' + time(mrs.set) : 'Rises ' + time(mrs.rise)} · ${dk.minutes ? 'dark sky ' + dur(dk.minutes) : 'no fully dark sky tonight'}</span></span></button>
-      <div class="xs">Timed sessions, the vitamin D estimate and the log arrive in the next build. Times ignore mountains on the horizon. Guidance only, not medical advice.</div>`;
+      <div class="xs">Vitamin D numbers are estimates from Holick\u2019s rule, not measurements. Times ignore mountains on the horizon. Guidance only, not medical advice.</div>`;
   }
 
   // ---------- Moon ----------
@@ -167,12 +186,76 @@
       <div class="card"><div class="lab" style="margin-bottom:4px">Eclipses</div>${eclRows}<div class="xs" style="margin-top:8px">Dates and times are for ${esc(L.label)}. Penumbral lunar eclipses are subtle and easy to miss.</div></div>`;
   }
 
-  // ---------- Settings: location ----------
+  // ---------- Session ----------
+  function session(now, liveOnly) {
+    const L = st.loc, lc = liveCalc(now), p = lc.p, alt = S.sunAltitude(now, L.lat, L.lon), uv = uvAt(now, alt);
+    const o = st.live || { preset: st.preset, sunscreen: st.sunscreen }, pr = params(p, o), rate = lc.burn < D.STOP ? D.iuPerMin(uv.uvi, alt, pr) : 0;
+    const secs = st.live ? Math.max(0, Math.floor((now - st.live.start) / 1000)) : 0, clock = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+    const pct = Math.min(100, lc.burn * 100), level = lc.burn >= D.STOP ? 2 : lc.burn >= D.WARN ? 1 : 0;
+    const left = D.minutesTo(uv.uvi, pr, lc.burn, D.STOP);
+    const leftLine = level === 2 ? 'You have reached today\u2019s limit. Cover up or go inside.' : left === Infinity || left > 600 ? 'No burn risk at this UV level right now.' : 'About ' + Math.round(left) + ' min to the stop line at UV ' + uv.uvi.toFixed(1) + '.';
+    const presets = D.PRESETS.map((x, i) => `<button class="pill${o.preset === i ? ' on' : ''}" data-preset="${i}" aria-pressed="${o.preset === i}"><span style="display:block;font-weight:600">${x.name}</span><span class="xs">${Math.round(x.frac * 100)}% of skin</span></button>`).join('');
+    const list = todays(p.id).map((s) => `<div class="row" style="font-size:14px"><span>${time(new Date(s.start))}, ${Math.round(s.minutes)} min, ${D.PRESETS[s.preset].name.toLowerCase()}${s.sunscreen ? ', sunscreen' : ''}</span><span style="white-space:nowrap"><strong>${Math.round(s.iu).toLocaleString()} IU</strong> <button class="icon" data-delsess="${s.start}" aria-label="Delete this session">×</button></span></div>`).join('');
+    const why = rate < 0.5 && !o.sunscreen ? (alt <= 25 ? 'The sun is too low for vitamin D right now.' : lc.burn >= D.STOP ? 'Vitamin D credit stops at the stop line.' : '') : '';
+    const live = `<div class="card" style="text-align:center"><div class="num" style="font-size:56px;line-height:1">${clock}</div><div class="sm" style="margin-top:4px">minutes in the sun</div>
+        <div class="num sunc" style="font-size:30px;margin-top:12px">+${Math.round(lc.run ? lc.run.iu : 0).toLocaleString()} IU</div>
+        <div class="sm">${o.sunscreen ? 'Sunscreen on: no vitamin D counted' : 'about ' + Math.round(rate) + ' IU a minute'}${why ? '. ' + why : ''}</div>
+        ${lastSaved && !st.live ? `<div class="sm moonc" style="margin-top:8px" role="status">Saved: ${Math.round(lastSaved.minutes)} min, ${Math.round(lastSaved.iu).toLocaleString()} IU.</div>` : ''}</div>
+      <div class="card"><div class="row"><div class="lab">Burn guard, today</div><div style="font-size:14px;font-weight:600">${level === 2 ? 'Stop: cover up now' : level === 1 ? 'Warning: ' + pct.toFixed(0) + '% of burn dose' : pct.toFixed(0) + '% of burn dose'}</div></div>
+        <div class="meter" role="img" aria-label="Burn dose ${pct.toFixed(0)} percent"><i style="width:${pct.toFixed(1)}%;background:${level === 2 ? '#FF7A59' : level === 1 ? '#FFC9A8' : '#8FC1FF'}"></i><b style="left:50%"></b><b style="left:75%"></b></div>
+        <div class="scale xs"><span>0</span><span style="left:50%">warn</span><span style="left:75%">stop</span><span style="left:100%">burn</span></div>
+        <div class="sm" style="margin-top:8px">${leftLine}</div></div>`;
+    if (liveOnly) return live;
+    return `<div><div class="lab">Sun session · ${esc(p.name)}, ${typeLabel(p)}</div><h1>${st.live ? 'In the sun' : 'Ready'}</h1></div>
+      <div id="livebox" style="display:flex;flex-direction:column;gap:14px">${live}</div>
+      <div><div class="lab" style="margin-bottom:8px">What are you wearing?</div><div class="stats" style="gap:8px">${presets}</div></div>
+      <button class="pill${o.sunscreen ? ' on' : ''}" id="sunscreen" aria-pressed="${o.sunscreen}" style="width:100%"><span style="font-weight:600">Sunscreen: ${o.sunscreen ? 'on' : 'off'}</span></button>
+      <button class="cta" id="run">${st.live ? 'Stop and save' : 'Start timer'}</button>
+      ${list ? `<div class="card"><div class="lab" style="margin-bottom:8px">Today\u2019s sessions</div><div style="display:flex;flex-direction:column;gap:8px">${list}</div></div>` : ''}
+      <div class="xs">Keep Daymoon open during a session. The warning and stop alerts only sound while the app is on screen. The burn guard uses a typical dose for your skin type, and real skin varies, so cover up sooner if you feel warm or pink. Estimates only, not medical advice.</div>`;
+  }
+  function beep(times) {
+    try { if (!audio) return; for (let i = 0; i < times; i++) { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.35; o.frequency.value = 880; g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.26); } } catch (e) { /* no audio */ }
+    if (navigator.vibrate) navigator.vibrate(times > 1 ? [300, 150, 300, 150, 300] : 300);
+  }
+  function startSession() {
+    const lc = liveCalc(new Date());
+    st.live = { start: Date.now(), pid: lc.p.id, preset: st.preset, sunscreen: st.sunscreen }; lastSaved = null;
+    alerted = lc.burn >= D.STOP ? 2 : lc.burn >= D.WARN ? 1 : 0;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => (wake = w)).catch(() => {});
+    save();
+  }
+  function stopSession() {
+    const now = new Date(), lc = liveCalc(now);
+    if (lc.run && lc.run.minutes >= 0.5) { const s = { start: st.live.start, end: now.getTime(), pid: st.live.pid, preset: st.live.preset, sunscreen: st.live.sunscreen, minutes: lc.run.minutes, iu: lc.run.iu, burn: lc.run.burn - lc.base.burn, sed: lc.run.sed, place: st.loc.label }; st.sessions.push(s); lastSaved = s; }
+    st.live = null; if (wake) { wake.release().catch(() => {}); wake = null; } save();
+  }
+  // A preset or sunscreen change mid-session closes the running segment and starts a new one, so each segment has one setting.
+  function changeLive(change) { const was = !!st.live; if (was) stopSession(); change(); if (was) { startSession(); lastSaved = null; } save(); }
+  function tick() {
+    if (!st.live) return; const lc = liveCalc(new Date()), level = lc.burn >= D.STOP ? 2 : lc.burn >= D.WARN ? 1 : 0;
+    if (level > alerted) { alerted = level; beep(level === 2 ? 3 : 1); }
+    if (tab === 'session' && $('livebox')) $('livebox').innerHTML = session(new Date(), true);
+  }
+
+  // ---------- Settings ----------
   function settings() {
     const L = st.loc;
     const places = st.saved.map((p, i) => `<div class="place"><button class="pill${p.label === L.label ? ' on' : ''}" data-place="${i}">${esc(p.label)} <span class="xs">${p.lat.toFixed(2)}°, ${p.lon.toFixed(2)}°</span></button>
       ${st.saved.length > 1 ? `<button class="icon" data-del="${i}" aria-label="Remove ${esc(p.label)}">×</button>` : ''}</div>`).join('');
+    const ed = editing;
     return `<h1>Settings</h1>
+      <div class="card"><div class="row"><div class="lab">People</div><button class="ghost" id="addprof">Add person</button></div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${st.profiles.map((p) => `<div class="place"><button class="pill${p.id === st.activeId ? ' on' : ''}" data-prof="${p.id}">${esc(p.name)} <span class="xs">${typeLabel(p)}${p.age != null ? ', age ' + p.age : ''}, goal ${p.goal.toLocaleString()} IU</span></button><button class="icon" data-edit="${p.id}" aria-label="Edit ${esc(p.name)}">✎</button></div>`).join('')}</div>
+        ${ed ? `<form id="profform" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+          <label class="sm" for="pname">Name</label><input class="in" id="pname" maxlength="24" required value="${esc(ed.name)}">
+          <label class="sm" for="page">Age (optional, lowers the estimate after 20)</label><input class="in" id="page" inputmode="numeric" pattern="[0-9]{1,3}" value="${ed.age == null ? '' : ed.age}">
+          <label class="sm" for="pgoal">Daily goal in IU</label><input class="in" id="pgoal" inputmode="numeric" pattern="[0-9]{2,5}" required value="${ed.goal}">
+          <div class="sm">Skin type: how does this person's skin react to an hour of midday summer sun with no sunscreen?</div>
+          ${D.TYPES.map((t, i) => `<button type="button" class="pill${ed.type === i + 1 ? ' on' : ''}" data-type="${i + 1}" aria-pressed="${ed.type === i + 1}" style="text-align:left;padding:8px 12px"><strong>Type ${t[0]}</strong> · ${t[1]}<span class="xs" style="display:block">${t[2]}</span></button>`).join('')}
+          <div class="xs">If unsure between two, pick the lower one. Until a type is set, Daymoon assumes type II so the burn guard warns early.</div>
+          <div style="display:flex;gap:8px"><button class="ghost" type="submit" style="flex:1">Save</button>${st.profiles.length > 1 && st.profiles.some((p) => p.id === ed.id) ? '<button class="pill" type="button" id="delprof">Remove</button>' : ''}<button class="pill" type="button" id="cancelprof">Cancel</button></div></form>` : ''}</div>
       <div class="card"><div class="lab" style="margin-bottom:8px">Add a place by ZIP code</div>
         <form id="zipform" style="display:flex;flex-direction:column;gap:8px"><label class="sm" for="zip">US ZIP code</label><input class="in" id="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required>
         <label class="sm" for="zname">Name for this place (optional)</label><input class="in" id="zname" maxlength="30" placeholder="For example, Mom and Dad">
@@ -181,7 +264,7 @@
         <div class="sm" id="msg" role="status" style="margin-top:8px">${esc(msg)}</div></div>
       <div class="card"><div class="lab" style="margin-bottom:8px">Saved places</div><div style="display:flex;flex-direction:column;gap:6px">${places}</div>
         <div class="xs" style="margin-top:10px">Now using ${esc(L.label)}: ${Math.abs(L.lat).toFixed(4)}° ${L.lat >= 0 ? 'N' : 'S'}, ${Math.abs(L.lon).toFixed(4)}° ${L.lon >= 0 ? 'E' : 'W'} (WGS84), time zone ${esc(L.tz)}${L.tzGuess ? ' (estimated from the map, confirmed when the app is online)' : ''}.</div></div>
-      <div class="card"><div class="lab" style="margin-bottom:8px">Sources and limits</div><div class="sm">Sun and moon positions: Astronomy Engine, checked against PyEphem to within one minute. ZIP codes: US Census Bureau 2024 ZCTA gazetteer, using each ZIP area's interior point. UV index: Open-Meteo forecast when online, otherwise a clear-sky formula (Madronich 2007) that ignores cloud. Rise and set times assume a flat horizon. Light plan rows carry their own evidence labels. Guidance only, not medical advice.</div></div>`;
+      <div class="card"><div class="lab" style="margin-bottom:8px">Sources and limits</div><div class="sm">Sun and moon positions: Astronomy Engine, checked against PyEphem to within one minute. ZIP codes: US Census Bureau 2024 ZCTA gazetteer, using each ZIP area's interior point. UV index: Open-Meteo forecast when online, otherwise a clear-sky formula (Madronich 2007) that ignores cloud. Rise and set times assume a flat horizon. Light plan rows carry their own evidence labels.</div><div class="sm" style="margin-top:8px">Vitamin D estimate: Holick\u2019s rule (a quarter of a burn dose on a quarter of the body is about 1,000 IU), scaled by UV dose, skin exposed, skin type, age and sun height. It leans low on purpose. The low-sun correction is Daymoon\u2019s own approximation. Burn doses by skin type are typical values and people vary. Only a 25(OH)D blood test shows vitamin D status. Guidance only, not medical advice.</div></div>`;
   }
   function usePlace(p) { st.loc = p; if (!st.saved.some((q) => q.label === p.label)) st.saved.push(p); cache = {}; save(); fetchUv(true); }
   let zips = null;
@@ -198,19 +281,30 @@
   }
 
   // ---------- shell ----------
-  const ICONS = { today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' };
+  const ICONS = { session: 'M12 7a7 7 0 100 14 7 7 0 000-14zM12 10v4l2.5 2M9 3h6', today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' };
   function render() {
     const now = new Date(), keepFocus = document.activeElement && document.activeElement.id, vals = {};
-    ['zip', 'zname'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
-    $('view').innerHTML = tab === 'today' ? today(now) : tab === 'moon' ? moon(now) : settings();
-    $('tabs').innerHTML = '<div class="in">' + [['today', 'Today'], ['moon', 'Moon'], ['settings', 'Settings']].map(([id, name]) =>
+    ['zip', 'zname', 'pname', 'page', 'pgoal'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
+    const sy = window.scrollY; $('view').innerHTML = tab === 'today' ? today(now) : tab === 'session' ? session(now) : tab === 'moon' ? moon(now) : settings();
+    $('tabs').innerHTML = '<div class="in">' + [['today', 'Today'], ['session', 'Session'], ['moon', 'Moon'], ['settings', 'Settings']].map(([id, name]) =>
       `<button class="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${name}</button>`).join('') + '</div>';
     Object.keys(vals).forEach((id) => { if ($(id)) $(id).value = vals[id]; });
     if (keepFocus && $(keepFocus)) $(keepFocus).focus();
+    window.scrollTo(0, sy);
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; render(); window.scrollTo(0, 0); }
+    if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; editing = null; render(); window.scrollTo(0, 0); }
+    else if (b.id === 'run') { if (st.live) stopSession(); else startSession(); render(); }
+    else if (b.dataset.preset) { changeLive(() => { st.preset = +b.dataset.preset; }); render(); }
+    else if (b.id === 'sunscreen') { changeLive(() => { st.sunscreen = !st.sunscreen; }); render(); }
+    else if (b.dataset.delsess) { st.sessions = st.sessions.filter((s) => String(s.start) !== b.dataset.delsess); lastSaved = null; save(); render(); }
+    else if (b.dataset.prof) { if (st.live) stopSession(); st.activeId = b.dataset.prof; save(); render(); }
+    else if (b.dataset.edit) { editing = Object.assign({}, st.profiles.find((p) => p.id === b.dataset.edit)); render(); }
+    else if (b.id === 'addprof') { editing = { id: 'p' + Date.now(), name: '', age: null, type: null, goal: 600 }; render(); }
+    else if (b.dataset.type) { editing.name = $('pname').value; editing.type = editing.type === +b.dataset.type ? null : +b.dataset.type; render(); }
+    else if (b.id === 'cancelprof') { editing = null; render(); }
+    else if (b.id === 'delprof') { st.profiles = st.profiles.filter((p) => p.id !== editing.id); st.sessions = st.sessions.filter((s) => s.pid !== editing.id); if (st.activeId === editing.id) st.activeId = st.profiles[0].id; editing = null; save(); render(); }
     else if (b.dataset.cal) { calOffset += +b.dataset.cal; render(); }
     else if (b.dataset.place) { usePlace(st.saved[+b.dataset.place]); msg = 'Switched to ' + st.loc.label + '.'; render(); }
     else if (b.dataset.del) { const gone = st.saved.splice(+b.dataset.del, 1)[0]; if (gone.label === st.loc.label) usePlace(st.saved[0]); save(); render(); }
@@ -225,12 +319,20 @@
     }
   });
   document.addEventListener('submit', (e) => {
+    if (e.target.id === 'profform') {
+      e.preventDefault(); const name = $('pname').value.trim(), age = $('page').value.trim(), goal = parseInt($('pgoal').value, 10);
+      if (!name || !(goal >= 50 && goal <= 20000) || (age && !(+age >= 0 && +age <= 120))) { return; }
+      const p = { id: editing.id, name, age: age === '' ? null : +age, type: editing.type, goal }, i = st.profiles.findIndex((q) => q.id === p.id);
+      if (i >= 0) st.profiles[i] = p; else { st.profiles.push(p); st.activeId = p.id; }
+      editing = null; save(); return render();
+    }
     if (e.target.id !== 'zipform') return; e.preventDefault();
     const zip = $('zip').value.trim(), name = $('zname').value.trim();
     if (!/^[0-9]{5}$/.test(zip)) { msg = 'Enter a five-digit ZIP code.'; return render(); }
     $('zip').value = ''; $('zname').value = ''; addZip(zip, name);
   });
-  setInterval(() => { if (tab !== 'settings') render(); }, 60000);
+  setInterval(() => { if (tab !== 'settings' && !(tab === 'session' && st.live)) render(); }, 60000);
+  setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchUv(false); render(); } });
   render(); fetchUv(false);
 })();
