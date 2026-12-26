@@ -4,7 +4,8 @@ A single-file, unlisted training tool. It reads any standard Bluetooth heart rat
 
 - Coherence breathing with a pacer, optional background tone and session history
 - Resonance rate finder, morning readiness check, MAF walk, 4x4 intervals, breath log and trends
-- No server, no account, no analytics. History is kept in the browser's local storage, with a JSON backup and restore on the Trends tab
+- No account, no analytics. History is kept in the browser's local storage, with a JSON backup and restore on the Trends tab
+- Optional phone sync: with a sync code set on the Trends tab, the history is encrypted in the browser and uploaded for the Ritmo phone app (`../ritmo/`, service in `../ritmo/sync/`). Off by default
 
 Web Bluetooth works in Chrome and Edge on Windows, ChromeOS, macOS and Android. Safari and Chrome on iOS do not support it; a Web Bluetooth browser app such as Bluefy may work but is untested.
 

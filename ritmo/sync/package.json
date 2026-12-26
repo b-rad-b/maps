@@ -1,0 +1,1 @@
+{ "name": "ritmo-sync", "private": true, "type": "module", "scripts": { "deploy": "wrangler deploy", "test": "node test/sync.test.mjs" }, "devDependencies": { "wrangler": "^4" } }
