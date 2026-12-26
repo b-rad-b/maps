@@ -108,4 +108,16 @@ ok('Mindful Minutes: stored length stays within 30 seconds of the session', () =
   assert.strictEqual(S.mindfulMinutes(1, 58), 0); // the real case: tapped at 10:46:58, a 1 minute test stored as 118 s before this rule
   assert.strictEqual(S.mindfulMinutes(10, 29), 10);
 });
+ok('morning reminder: daily local times, today skipped when late or already done', () => {
+  const at = (h, m) => new Date(2026, 11, 26, h, m), t = (d, h, m) => new Date(2026, 11, d, h, m).getTime();
+  const early = S.nudgeTimes(at(4, 0), 5, 30, 14, []);
+  assert.strictEqual(early.length, 14); assert.strictEqual(early[0], t(26, 5, 30)); assert.strictEqual(early[13], new Date(2027, 0, 8, 5, 30).getTime());
+  const late = S.nudgeTimes(at(6, 0), 5, 30, 14, []);
+  assert.strictEqual(late.length, 13); assert.strictEqual(late[0], t(27, 5, 30));
+  const done = S.nudgeTimes(at(4, 0), 5, 30, 14, [{ type: 'morn', date: at(3, 50).toISOString() }]);
+  assert.strictEqual(done[0], t(27, 5, 30));
+  assert.strictEqual(S.nudgeTimes(at(4, 0), 5, 30, 14, [{ type: 'morn', sample: true, date: at(3, 50).toISOString() }, { type: 'maf', date: at(3, 0).toISOString() }])[0], t(26, 5, 30));
+  // Across the US spring-forward (Mar 14, 2027 in a US zone) the alert keeps its clock time.
+  S.nudgeTimes(new Date(2027, 2, 12, 12, 0), 5, 30, 5, []).forEach((x) => { const d = new Date(x); assert.strictEqual(d.getHours() * 60 + d.getMinutes(), 330); });
+});
 console.log(n + ' tests passed');

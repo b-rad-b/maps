@@ -1,4 +1,6 @@
-# Heart Coherence Trainer
+# Ritmo live session (formerly Heart Coherence Trainer)
+
+Restyled on 2026-12-26 to share the Ritmo phone app's dark palette (`../ritmo/app.css`). The change is CSS, the page title and one sentence of copy. No session logic changed, and the restyle was checked in demo mode only, not with a real strap.
 
 A single-file, unlisted training tool. It reads any standard Bluetooth heart rate strap (Heart Rate Service 0x180D with RR intervals, for example a Polar H10) through Web Bluetooth and runs entirely in the browser.
 
