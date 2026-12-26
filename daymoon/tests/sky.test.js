@@ -17,6 +17,11 @@ for (const r of ref.sites) {
   near('astronomical dusk', A.SearchAltitude(A.Body.Sun, o, -1, new Date(r.noon), 1, -18).date, r.astro_dusk, 2, ctx);
   n++; const fr = Math.abs(S.moonState(from).fraction - r.moon_fraction); worst['moon fraction (pts)'] = Math.max(worst['moon fraction (pts)'] || 0, fr * 100);
   if (fr > 0.01) { fail++; console.log('FAIL fraction', ctx, fr); }
+  const md = S.moonDetail(from, r.lat, r.lon);
+  n++; const dk = Math.abs(md.km - r.moon_km); worst['moon distance (km)'] = Math.max(worst['moon distance (km)'] || 0, dk); if (dk > 100) { fail++; console.log('FAIL moon distance', ctx, dk); }
+  n++; if (md.constellation !== r.moon_const) { fail++; console.log('FAIL constellation', ctx, md.constellation, r.moon_const); }
+  n++; const da = Math.abs(((md.azimuth - r.moon_az + 540) % 360) - 180); worst['moon direction (deg)'] = Math.max(worst['moon direction (deg)'] || 0, da); if (da > 0.2) { fail++; console.log('FAIL moon azimuth', ctx, da); }
+  if (r.moon_alt > 10) { n++; const dh = Math.abs(md.altitude - r.moon_alt); worst['moon height above 10 deg (deg)'] = Math.max(worst['moon height above 10 deg (deg)'] || 0, dh); if (dh > 0.15) { fail++; console.log('FAIL moon altitude', ctx, dh); } }
   n++; const na = Math.abs(A.SearchHourAngle(A.Body.Sun, o, 0, from).hor.altitude - r.noon_alt); worst['noon altitude (deg)'] = Math.max(worst['noon altitude (deg)'] || 0, na);
   if (na > 0.1) { fail++; console.log('FAIL noon alt', ctx, na); }
 }

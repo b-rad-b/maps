@@ -15,6 +15,8 @@ for name, (lat, lon) in SITES.items():
         row["sunrise"] = iso(o.next_rising(s)); row["sunset"] = iso(o.next_setting(s)); row["noon"] = iso(o.next_transit(s))
         row["moonrise"] = iso(o.next_rising(m)); row["moonset"] = iso(o.next_setting(m))
         m.compute(o.date); row["moon_fraction"] = m.phase / 100
+        row["moon_km"] = m.earth_distance * 149597870.7; row["moon_const"] = ephem.constellation(m)[1]
+        m2 = ephem.Moon(o); row["moon_az"] = math.degrees(m2.az); row["moon_alt"] = math.degrees(m2.alt)  # no atmosphere (pressure 0)
         o2 = ephem.Observer(); o2.lat, o2.lon = str(lat), str(lon); o2.pressure = 0; o2.date = o.next_transit(s); s.compute(o2)
         row["noon_alt"] = math.degrees(s.alt)
         o.horizon = "-18"; o.date = o2.date

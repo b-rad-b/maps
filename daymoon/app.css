@@ -35,7 +35,8 @@ input.in{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--li
 .bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--moon)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;font-size:12px}
-.cal .d{padding:4px 0;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.cal .d{padding:6px 0;min-height:48px;border:0;background:none;font-size:12px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.cal .d.sel{background:#22314C;box-shadow:inset 0 0 0 2px var(--moon)}
 .cal .d.today{background:#22314C;box-shadow:inset 0 0 0 1px var(--sun)}
 .cal .h{color:var(--mute)}
 .icon{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:18px}
@@ -49,3 +50,6 @@ input.in{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--li
 .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .scale span:first-child{transform:none;left:0}
 .scale span:last-child{transform:translateX(-100%)}
+.daynav{display:flex;align-items:center;gap:10px}
+.daynav .mid{flex:1;text-align:center;display:flex;flex-direction:column;gap:2px;font-size:16px}
+.detail{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}

@@ -1,6 +1,6 @@
 /* Daymoon service worker: offline app shell and lock screen notifications. Bump VERSION with each release. */
-const VERSION = 'daymoon-v4';
-const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'sky.js', 'dose.js', 'vendor/astronomy.browser.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];
+const VERSION = 'daymoon-v6';
+const SHELL = ['./', 'index.html', 'app.css', 'app.js', 'sky.js', 'dose.js', 'log.js', 'vendor/astronomy.browser.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'moon-320.jpg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 // Same-origin GETs: answer from cache at once and refresh the cache in the background. Everything else goes to the network.
