@@ -3,19 +3,21 @@
 Personal sun and moon app: vitamin D window, a daily light plan, moon phases, dark-sky hours and eclipses.
 Unlisted (noindex, not linked from the site hub). Live at `/daymoon/`.
 
-Status: pieces 1 and 2 of 6 (sky math, ZIP lookup, Today and Moon screens). Timed sun sessions, the vitamin D
-estimate, the log, offline install and reminders are not built yet.
+Status: pieces 1 to 3 of 6 (sky math, ZIP lookup, Today and Moon screens, profiles, sun session timer, vitamin D
+estimate and burn guard). The full log with supplements, offline install and reminders are not built yet.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `sky.js` | Sun and moon math used by the app and the tests |
+| `dose.js` | Vitamin D estimate and burn guard; the formula and every assumption are in its header comment |
 | `app.js`, `app.css`, `index.html` | The app |
 | `vendor/astronomy.browser.min.js` | Astronomy Engine 2.1.19 by Don Cross, MIT license |
 | `data/zcta.txt` | ZIP, latitude, longitude (one per line) |
 | `tests/make_reference.py` | Builds `tests/reference.json` with PyEphem |
 | `tests/sky.test.js` | `node tests/sky.test.js` |
+| `tests/dose.test.js` | `node tests/dose.test.js` |
 
 ## Data notes
 
@@ -39,6 +41,13 @@ estimate, the log, offline install and reminders are not built yet.
 - Dark-sky hours = sun 18 degrees or more below the horizon and the moon below the horizon, sampled every 2 minutes.
 - Lunar eclipses are "visible" when the moon is above the horizon at some point of the penumbral phase.
 - Moon drawing is not rotated for the observer's sky orientation.
+- Vitamin D estimate (`dose.js`): IU = 16,000 x (erythemal dose / MED) x skin fraction x age factor x low-sun factor.
+  Holick's rule sets the 16,000. MED midpoints for Fitzpatrick types I to VI are 2, 3, 4, 5, 8 and 11 SED.
+  The age factor falls from 1.0 at 20 to 0.5 at 80 (MacLaughlin and Holick 1985). The low-sun factor is 0 at 25 degrees
+  and 1 at 50 degrees; it is this app's own approximation, not fitted to spectral data. Sunscreen on counts no IU.
+- Burn guard: share of one MED received today, warning at 50% and stop at 75%. Credit stops at the stop line.
+  Alerts sound only while the app is open. Sessions are computed from clock time, so a locked phone does not lose time.
+- Sessions, profiles and places are stored only in this browser (localStorage).
 - Guidance only, not medical advice.
 
 ## QA
@@ -46,3 +55,7 @@ estimate, the log, offline install and reminders are not built yet.
 `node tests/sky.test.js`: 326 checks against PyEphem (independent VSOP87 code) for Vail, Indianapolis, Seattle
 and Miami on 8 dates across 2026 and 2027. Worst differences: sunrise, sunset, moonrise, moonset and
 astronomical dusk 0.02 min; moon phase times 0.8 min; noon altitude 0.05 degrees; lit fraction 0.01 points.
+
+`node tests/dose.test.js`: 17 checks, including Holick's rule for each skin type and a second-source check against
+McKenzie, Liley and Bjorn (2009): about 1 minute of full-body summer noon sun for about 1,000 IU, and skin damage
+after about 15 minutes (the model gives 1.25 and 20 minutes at UV index 10 for type II).
