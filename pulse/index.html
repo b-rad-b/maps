@@ -3,44 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heart Coherence Trainer</title>
+<title>Ritmo: live session</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Private heart rate variability trainer for a Bluetooth chest strap. Data stays on the device. Not a medical device.">
 <style>
 :root{
-  --bg:#f6f5f2; --panel:#ffffff; --ink:#1d2228; --muted:#5c6670; --line:#dcdfe3;
-  --accent:#1f6fb2; --accent-soft:#d6e6f4; --warn:#b85c00;
-  --lo:#8a96a3; --mid:#e69f00; --hi:#0072b2; /* Okabe-Ito: colorblind-safe */
-  --hr:#cc4c02; --breath:#0072b2;
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#121518; --panel:#1b2025; --ink:#e8ebee; --muted:#9aa5b0; --line:#2c333a;
-    --accent:#56b4e9; --accent-soft:#1d3346; --warn:#f0a35e;
-    --lo:#7d8894; --mid:#f0b429; --hi:#56b4e9; --hr:#f28e2b; --breath:#56b4e9;
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#121518; --panel:#1b2025; --ink:#e8ebee; --muted:#9aa5b0; --line:#2c333a;
-  --accent:#56b4e9; --accent-soft:#1d3346; --warn:#f0a35e;
-  --lo:#7d8894; --mid:#f0b429; --hi:#56b4e9; --hr:#f28e2b; --breath:#56b4e9;
+  /* Ritmo palette, shared with the phone app in ../ritmo/app.css. One dark theme.
+     Blue and orange differ in lightness as well as hue, and every colored mark also carries a text label. */
+  color-scheme:dark;
+  --bg:#0F1419; --panel:#1A222B; --ink:#F2F5F7; --muted:#A9B6C2; --line:#2A3642;
+  --accent:#6CB4FF; --accent-soft:#17324A; --warn:#FFB454;
+  --lo:#8A96A3; --mid:#F0D060; --hi:#6CB4FF;
+  --hr:#FFB454; --breath:#6CB4FF;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:1040px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:1.35rem;margin:0 0 2px}
+h1{font-size:1.9rem;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+h1 small{font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:10px;vertical-align:middle}
 .sub{color:var(--muted);margin:0 0 16px;font-size:.92rem}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
-button,select{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#0b1620}}
+button,select{font:inherit;font-weight:600;font-size:.94rem;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 16px;cursor:pointer}
+select{background:var(--bg);font-weight:400}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700}
 button:disabled{opacity:.45;cursor:default}
-button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .status{font-size:.9rem;color:var(--muted);margin-left:auto;min-width:0}
 .status b{color:var(--ink)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
 @media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
 .card h2{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
 .pacer{display:flex;flex-direction:column;align-items:center;gap:10px}
 .pacer svg{width:100%;max-width:300px;height:auto}
@@ -48,11 +40,11 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--accent);outlin
 .controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.9rem;color:var(--muted)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
 @media (max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.stat{border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg)}
 .stat .k{font-size:.75rem;color:var(--muted)}
-.stat .v{font-size:1.6rem;font-weight:650;font-variant-numeric:tabular-nums}
+.stat .v{font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums}
 .stat .u{font-size:.8rem;color:var(--muted);margin-left:2px}
-.lvl{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:600;color:#fff}
+.lvl{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.75rem;font-weight:700;color:var(--bg)}
 canvas{width:100%;display:block}
 .legend{display:flex;gap:14px;font-size:.8rem;color:var(--muted);margin-top:6px;flex-wrap:wrap}
 .sw{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:4px}
@@ -64,7 +56,7 @@ th{color:var(--muted);font-weight:600}
 .note{font-size:.82rem;color:var(--muted)}
 .warn{color:var(--warn)}
 details{margin-top:16px}
-.tone{width:100%;max-width:380px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.9rem;text-align:left}
+.tone{width:100%;max-width:380px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;font-size:.9rem;text-align:left}
 .tone-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tone-on{display:flex;align-items:center;gap:6px}
 .tone-vol{margin:8px 0 6px;color:var(--muted);flex-wrap:nowrap}
@@ -74,28 +66,30 @@ details{margin-top:16px}
 .tabs button{white-space:nowrap;flex:none}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
 .prof{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.9rem;color:var(--muted)}
-.prof input{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:9em}
-.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--muted);font-weight:600}
-.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.prof input{font:inherit;min-height:44px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:9em}
+.tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 16px;color:var(--muted);font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .maf-hr{font-size:clamp(4rem,16vw,8rem);font-weight:750;line-height:1;font-variant-numeric:tabular-nums;text-align:center}
 .maf-cue{text-align:center;font-size:1.4rem;font-weight:650;min-height:1.6em;margin-top:6px}
-.maf-box{border-radius:12px;padding:18px 12px;border:3px solid var(--line);transition:border-color .3s,background .3s}
+.maf-box{border-radius:16px;padding:18px 12px;border:3px solid var(--line);transition:border-color .3s,background .3s}
 .maf-box.under{border-color:var(--lo)}
 .maf-box.in{border-color:var(--hi);background:var(--accent-soft)}
 .maf-box.over{border-color:var(--hr);background:color-mix(in srgb,var(--hr) 14%,transparent)}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;font-size:.9rem}
 .form label{display:flex;flex-direction:column;gap:4px;color:var(--muted)}
-.form input,.form select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);width:100%}
+.form input,.form select{font:inherit;min-height:44px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .big{font-size:1.15rem;color:var(--ink)}
 summary{cursor:pointer;font-weight:600}
 .log{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;max-height:180px;overflow:auto;white-space:pre-wrap}
 .row2{margin-top:16px}
+#sCode,#sUrl{font-size:1rem;min-height:44px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%;margin-left:6px}
+#sUrl{font-family:inherit}
 </style>
 </head>
 <body>
 <main>
-  <h1>Heart Coherence Trainer</h1>
-  <p class="sub">Coherence breathing, resonance testing, morning readiness, MAF walks, 4x4 intervals and breath training from any standard Bluetooth heart rate strap (Polar H10 recommended). Runs in Chrome on Windows or ChromeOS. Nothing leaves this device.</p>
+  <h1>Ritmo <small>Live session</small></h1>
+  <p class="sub">Coherence breathing, resonance testing, morning readiness, MAF walks, 4x4 intervals and breath training from any standard Bluetooth heart rate strap (Polar H10 recommended). Runs in Chrome on Windows or ChromeOS. Nothing leaves this device unless you turn on phone sync under Trends, which uploads an encrypted copy of your history.</p>
 
   <div class="bar">
     <button id="btnConnect" class="primary">Connect sensor</button>
