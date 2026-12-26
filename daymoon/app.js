@@ -12,7 +12,7 @@
     push: { url: '', id: '', on: false, last: 0, opts: { session: true, uv: true, moon: true, sunrise: false, dim: false } } };
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.loc) st = Object.assign(st, raw); } catch (e) { /* first run */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
-  let tab = 'today', calOffset = 0, msg = '', pmsg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
+  let tab = 'today', calOffset = 0, dayOff = 0, calSel = null, msg = '', pmsg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
   const prof = () => st.profiles.find((p) => p.id === st.activeId) || st.profiles[0];
   const typeLabel = (p) => (p.type ? 'Type ' + D.TYPES[p.type - 1][0] : 'Type II assumed');
   const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -31,15 +31,40 @@
   const memo = (k, fn) => (k in cache ? cache[k] : (cache[k] = fn()));
   const locKey = () => st.loc.lat.toFixed(3) + ',' + st.loc.lon.toFixed(3) + ',' + st.loc.tz;
   const dayKey = (t) => { const p = S.localParts(t, st.loc.tz); return p.y + '-' + p.m + '-' + p.d; };
+  // Day browsing: dayOff counts days from today at the chosen place. Other days are shown as of local noon.
+  const dayAt = (now, off, hour) => { const p = S.localParts(now, st.loc.tz); return S.localTime(p.y, p.m, p.d + off, hour, st.loc.tz); };
+  const viewDate = (now) => (dayOff ? dayAt(now, dayOff, 12) : now);
+  const dayWord = (off) => (off === 0 ? 'Today' : off === 1 ? 'Tomorrow' : off === -1 ? 'Yesterday' : off > 0 ? 'In ' + off + ' days' : -off + ' days ago');
+  function dayNav(now) {
+    const v = viewDate(now);
+    return `<div class="daynav"><button class="icon" data-day="-1" aria-label="Previous day">‹</button>
+      <div class="mid"><strong>${fmt(v, { weekday: 'long', month: 'short', day: 'numeric' })}</strong><span class="xs">${dayWord(dayOff)}</span></div>
+      <button class="icon" data-day="1" aria-label="Next day">›</button></div>${dayOff ? '<button class="ghost" data-day="0">Back to today</button>' : ''}`;
+  }
+  // Moonrise and moonset that fall inside one local calendar day (either can be missing on a given day)
+  function moonEvents(dayStart) {
+    const end = new Date(dayStart.getTime() + DAY + 3600000), e = S.moonRiseSet(dayStart, st.loc.lat, st.loc.lon), k = dayKey(new Date(dayStart.getTime() + 43200000));
+    const inDay = (t) => (t && t < end && dayKey(t) === k ? t : null);
+    return { rise: inDay(e.rise), set: inDay(e.set) };
+  }
 
   // Moon disc. Lit side is on the right when waxing as seen from the northern hemisphere, mirrored south of the equator.
+  /* Discs 40 px and larger show a real photo of the full moon with the unlit part shaded. The photo is fixed:
+     the small monthly wobble (libration) and the tilt of the disc through the night are not drawn. */
+  let svgId = 0;
   function moonSvg(fraction, waxing, size, label) {
-    const r = 46, f = Math.max(0, Math.min(1, fraction)), right = waxing === (st.loc.lat >= 0);
-    const rx = (r * Math.abs(1 - 2 * f)).toFixed(2), limb = right ? 1 : 0, term = (f < 0.5) === right ? 0 : 1;
-    const lit = f < 0.004 ? '' : f > 0.996 ? `<circle cx="50" cy="50" r="${r}" fill="#E8EEF8"/>` :
-      `<path d="M50 ${50 - r} A${r} ${r} 0 0 ${limb} 50 ${50 + r} A${rx} ${r} 0 0 ${term} 50 ${50 - r}Z" fill="#E8EEF8"/>`;
+    const r = 46, f = Math.max(0, Math.min(1, fraction)), north = st.loc.lat >= 0, right = waxing === north;
+    const rx = (r * Math.abs(1 - 2 * f)).toFixed(2), limb = right ? 1 : 0, term = (f < 0.5) === right ? 0 : 1, photo = size >= 40, id = 'mc' + (++svgId);
+    const shape = (side) => `M50 ${50 - r} A${r} ${r} 0 0 ${side} 50 ${50 + r} A${rx} ${r} 0 0 ${term} 50 ${50 - r}Z`;
     const a11y = label ? `role="img" aria-label="${esc(label)}"` : 'aria-hidden="true"';
-    return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" ${a11y}><circle cx="50" cy="50" r="${r}" fill="#0B1220"/>${lit}<circle cx="50" cy="50" r="${r}" fill="none" stroke="#A9B6CC" stroke-width="${size < 40 ? 4 : 1.5}"/></svg>`;
+    const ring = `<circle cx="50" cy="50" r="${r}" fill="none" stroke="#A9B6CC" stroke-width="${size < 40 ? 4 : 1.5}"/>`;
+    if (!photo) {
+      const lit = f < 0.004 ? '' : f > 0.996 ? `<circle cx="50" cy="50" r="${r}" fill="#E8EEF8"/>` : `<path d="${shape(limb)}" fill="#E8EEF8"/>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" ${a11y}><circle cx="50" cy="50" r="${r}" fill="#0B1220"/>${lit}${ring}</svg>`;
+    }
+    const dark = f > 0.996 ? '' : f < 0.004 ? `<circle cx="50" cy="50" r="${r}" fill="#0B1220" opacity=".9"/>` : `<path d="${shape(1 - limb)}" fill="#0B1220" opacity=".9"/>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" ${a11y}><clipPath id="${id}"><circle cx="50" cy="50" r="${r}"/></clipPath><circle cx="50" cy="50" r="${r}" fill="#0B1220"/>
+      <image href="moon-320.jpg" x="${50 - r}" y="${50 - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#${id})"${north ? '' : ' transform="rotate(180 50 50)"'}/>${dark}${ring}</svg>`;
   }
   const uvWord = (u) => (u < 3 ? 'low' : u < 6 ? 'moderate' : u < 8 ? 'high' : u < 11 ? 'very high' : 'extreme'); // WHO exposure categories
 
@@ -90,8 +115,8 @@
     const pts = S.sunCurve(from, to, st.loc.lat, st.loc.lon, 48).map((p) => x(p.t).toFixed(1) + ' ' + y(p.alt).toFixed(1)).join(' L');
     const line = (alt, text) => `<line x1="0" y1="${y(alt).toFixed(1)}" x2="${W}" y2="${y(alt).toFixed(1)}" stroke="#A9B6CC" stroke-width="1" stroke-dasharray="3 4"/><text x="2" y="${(y(alt) - 4).toFixed(1)}" fill="#A9B6CC" font-size="11" paint-order="stroke" stroke="#18243A" stroke-width="4">${text}</text>`;
     const win = sd.up30 && sd.down30 ? `<rect x="${x(sd.up30).toFixed(1)}" y="${top}" width="${(x(sd.down30) - x(sd.up30)).toFixed(1)}" height="${H - top}" fill="#F6B93B" opacity=".2"/>` : '';
-    const nowAlt = S.sunAltitude(now, st.loc.lat, st.loc.lon);
-    const mark = now > from && now < to ? `<line x1="${x(now).toFixed(1)}" y1="${top}" x2="${x(now).toFixed(1)}" y2="${H}" stroke="#F2F5FA" stroke-width="1"/><circle cx="${x(now).toFixed(1)}" cy="${y(nowAlt).toFixed(1)}" r="7" fill="#F6B93B" stroke="#0E1726" stroke-width="2"/>` : '';
+    const nowAlt = now ? S.sunAltitude(now, st.loc.lat, st.loc.lon) : 0;
+    const mark = now && now > from && now < to ? `<line x1="${x(now).toFixed(1)}" y1="${top}" x2="${x(now).toFixed(1)}" y2="${H}" stroke="#F2F5FA" stroke-width="1"/><circle cx="${x(now).toFixed(1)}" cy="${y(nowAlt).toFixed(1)}" r="7" fill="#F6B93B" stroke="#0E1726" stroke-width="2"/>` : '';
     const tick = (t, text, anchor) => (t ? `<text x="${Math.min(W - 2, Math.max(2, x(t))).toFixed(1)}" y="${H + 16}" text-anchor="${anchor}" fill="#A9B6CC" font-size="11">${text}</text>` : '');
     return `<svg viewBox="0 0 ${W} ${H + 20}" width="100%" role="img" aria-label="Sun height through the day. Peak ${sd.noonAlt.toFixed(1)} degrees at ${time(sd.noon)}.">${win}${line(30, '30° vitamin D line')}${line(10, '10°')}
       <line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#2A3A56" stroke-width="2"/><path d="M${pts}" fill="none" stroke="#F6B93B" stroke-width="2.5"/>${mark}
@@ -108,7 +133,32 @@
     if (sd.sunset) rows.push(it('#8FC1FF', 'Dim and warm light', 'After ' + time(sd.sunset), 'Lower the lights, cut blue light, and keep it dark by bedtime.', 'Huberman and Kruse · well supported'));
     return rows.join('');
   }
+  // Another day: a planning view (future) or a look back (past). No live numbers.
+  function otherDay(now) {
+    const L = st.loc, v = viewDate(now), sd = memo('sun' + locKey() + dayKey(v), () => S.sunDay(v, L.lat, L.lon, L.tz));
+    const uv = uvAt(sd.noon, sd.noonAlt), p = prof(), pr = params(p, { preset: st.preset, sunscreen: false }), rate = D.iuPerMin(uv.uvi, sd.noonAlt, pr);
+    const eve = dayAt(now, dayOff, 21), ms = S.moonState(eve), me = moonEvents(S.startOfLocalDay(v, L.tz));
+    const dk = memo('dark' + locKey() + dayKey(v), () => S.darkSky(v, L.lat, L.lon, L.tz));
+    const k = dayKey(v), logged = st.sessions.filter((s) => s.pid === p.id && dayKey(new Date(s.start)) === k), got = logged.reduce((a, x) => a + x.iu, 0);
+    const past = dayOff < 0, goalMin = rate >= 0.5 ? Math.ceil(p.goal / rate) : 0, burnMin = D.minutesTo(uv.uvi, pr, 0, D.STOP);
+    const est = rate < 0.5 ? 'Little or no vitamin D from the sun at midday.' : 'About ' + Math.round(rate) + ' IU a minute at midday in ' + D.PRESETS[st.preset].name.toLowerCase() + '. ' +
+      (goalMin <= burnMin ? 'The ' + p.goal.toLocaleString() + ' IU goal takes about ' + dur(goalMin) + '.' : 'The burn guard would stop a session after about ' + dur(Math.floor(burnMin)) + ', before the ' + p.goal.toLocaleString() + ' IU goal.');
+    return `<div class="row"><div><div class="lab">${past ? 'Looking back' : 'Looking ahead'}</div><h1>${esc(L.label)}</h1></div>
+        <button class="pill" data-tab="settings">Change place</button></div>${dayNav(now)}
+      ${past ? `<div class="card"><div class="lab">Logged that day · ${esc(p.name)}</div><div class="num">${Math.round(got).toLocaleString()} <span class="sm">of ${p.goal.toLocaleString()} IU${logged.length ? ' in ' + logged.length + (logged.length > 1 ? ' sessions' : ' session') : ', no sessions'}</span></div></div>` : ''}
+      <div class="card"><div class="stats"><div><div class="lab">Peak UV index</div><div class="num">${uv.uvi.toFixed(1)} <span class="sm">${uvWord(uv.uvi)}</span></div></div>
+        <div><div class="lab">Peak sun height</div><div class="num">${sd.noonAlt.toFixed(0)}°</div></div></div>
+        <div class="sm" style="margin-top:8px">${est}</div><div class="xs" style="margin-top:4px">${uv.source} · ${esc(p.name)}, ${typeLabel(p)}${uv.source.indexOf('Clear') === 0 ? '. Cloud would lower this.' : ''}</div></div>
+      <div class="card"><div class="row"><div class="lab">Vitamin D window</div><div class="when sunc" style="font-size:14px;font-weight:600">${sd.up30 ? span(sd.up30, sd.down30) : 'None'}</div></div>
+        <div style="margin-top:8px">${chart(sd, null)}</div><div class="sm" style="margin-top:6px">Peak sun height is ${sd.noonAlt.toFixed(1)}° at ${time(sd.noon)}.</div></div>
+      <div class="card"><div class="lab">Light plan · ${dayShort(v)}</div><div class="plan">${plan(sd)}</div></div>
+      <button class="card" data-tab="moon">${moonSvg(ms.fraction, ms.waxing, 44)}<span><span class="lab" style="display:block">That night</span>
+        <span style="font-size:16px;font-weight:600;display:block">${ms.name}, ${Math.round(ms.fraction * 100)}% lit</span>
+        <span class="sm">${me.rise ? 'Rises ' + time(me.rise) : 'No moonrise'} · ${me.set ? 'sets ' + time(me.set) : 'no moonset'} · ${dk.minutes ? 'dark sky ' + dur(dk.minutes) : 'no fully dark sky'}</span></span></button>
+      <div class="xs">Vitamin D numbers are estimates from Holick\u2019s rule, not measurements. Times ignore mountains on the horizon. Guidance only, not medical advice.</div>`;
+  }
   function today(now) {
+    if (dayOff) return otherDay(now);
     const L = st.loc, sd = memo('sun' + locKey() + dayKey(now), () => S.sunDay(now, L.lat, L.lon, L.tz));
     const alt = S.sunAltitude(now, L.lat, L.lon), uv = uvNow(now, alt), ms = S.moonState(now), mrs = S.moonRiseSet(now, L.lat, L.lon);
     const dk = memo('dark' + locKey() + dayKey(now), () => S.darkSky(now, L.lat, L.lon, L.tz));
@@ -119,7 +169,7 @@
     else status = 'Today\u2019s vitamin D window closed at ' + time(sd.down30) + '.';
     const up = mrs.rise && mrs.set && mrs.set < mrs.rise, lc = liveCalc(now), rate = D.iuPerMin(uv.uvi, alt, params(lc.p, { preset: st.preset, sunscreen: false }));
     return `<div class="row"><div><div class="lab">${fmt(now, { weekday: 'short', month: 'short', day: 'numeric' })} · ${time(now)}</div><h1>${esc(L.label)}</h1></div>
-        <button class="pill" data-tab="settings">Change place</button></div>
+        <button class="pill" data-tab="settings">Change place</button></div>${dayNav(now)}
       <div class="card" style="display:flex;gap:16px;align-items:center">
         <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="${Math.round(lc.iu)} of ${lc.p.goal} IU today"><circle cx="62" cy="62" r="54" fill="none" stroke="#2A3A56" stroke-width="10"/>
           ${lc.iu >= 1 ? `<circle cx="62" cy="62" r="54" fill="none" stroke="#F6B93B" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(339.3 * Math.min(1, lc.iu / lc.p.goal)).toFixed(1)} 339.3" transform="rotate(-90 62 62)"/>` : ''}
@@ -151,16 +201,39 @@
     const days = new Date(Date.UTC(fp.y, fp.m + 1, 0)).getUTCDate();
     let cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => `<div class="h">${d}</div>`).join('') + '<div></div>'.repeat(fp.dow);
     for (let d = 1; d <= days; d++) {
-      const t = S.localTime(fp.y, fp.m, d, 21, tz), m = S.moonState(t), isToday = calOffset === 0 && d === p.d;
-      cells += `<div class="d${isToday ? ' today' : ''}" title="${m.name}, ${Math.round(m.fraction * 100)}% lit">${moonSvg(m.fraction, m.waxing, 26)}<span>${d}</span></div>`;
+      const t = S.localTime(fp.y, fp.m, d, 21, tz), m = S.moonState(t), isToday = calOffset === 0 && d === p.d, sel = calSel === t.getTime();
+      cells += `<button class="d${isToday ? ' today' : ''}${sel ? ' sel' : ''}" data-calday="${t.getTime()}" aria-pressed="${sel}" aria-label="${fmt(t, { month: 'long', day: 'numeric' })}, ${m.name}, ${Math.round(m.fraction * 100)}% lit">${moonSvg(m.fraction, m.waxing, 26)}<span>${d}</span></button>`;
     }
+    const inMonth = calSel && S.localParts(new Date(calSel), tz).m === fp.m && S.localParts(new Date(calSel), tz).y === fp.y;
     return `<div class="row" style="margin-bottom:8px"><button class="icon" data-cal="-1" aria-label="Previous month">‹</button>
       <strong>${fmt(first, { month: 'long', year: 'numeric' })}</strong><button class="icon" data-cal="1" aria-label="Next month">›</button></div>
-      <div class="cal">${cells}</div><div class="xs" style="margin-top:8px">Phase at 9 PM each night.</div>`;
+      <div class="cal">${cells}</div><div class="xs" style="margin-top:8px">Phase at 9 PM each night. Tap a day for details.</div>${inMonth ? dayDetail(now, new Date(calSel)) : ''}`;
   }
-  function moon(now) {
-    const L = st.loc, ms = S.moonState(now), mrs = S.moonRiseSet(now, L.lat, L.lon), pct = Math.round(ms.fraction * 100);
-    const ph = memo('ph' + Math.floor(now / 3600000), () => S.nextPhases(now, 4));
+  // Details for one calendar day: phase, rise and set, dark sky, and any phase event or eclipse on that date
+  function dayDetail(now, t) {
+    const L = st.loc, k = dayKey(t), start = S.startOfLocalDay(t, L.tz), m = S.moonState(t), me = moonEvents(start);
+    const dk = memo('dark' + locKey() + k, () => S.darkSky(t, L.lat, L.lon, L.tz)), sd = memo('sun' + locKey() + k, () => S.sunDay(t, L.lat, L.lon, L.tz));
+    const mx = S.moonDetail(t, L.lat, L.lon), q = S.nextPhases(start, 1)[0], hit = dayKey(q.date) === k ? q : null;
+    const ecl = memo('eclday' + locKey() + k, () => S.lunarEclipses(start, L.lat, L.lon, 1).concat(S.solarEclipses(start, L.lat, L.lon)).filter((e) => dayKey(e.date) === k));
+    const off = Math.round((S.startOfLocalDay(t, L.tz) - S.startOfLocalDay(now, L.tz)) / DAY);
+    const line = (a, b) => `<div class="row" style="font-size:14px;margin-top:6px"><span class="sm">${a}</span><strong style="text-align:right">${b}</strong></div>`;
+    return `<div class="detail" id="caldetail"><div class="row"><div style="display:flex;gap:12px;align-items:center">${moonSvg(m.fraction, m.waxing, 52, 'Moon ' + Math.round(m.fraction * 100) + ' percent lit')}
+        <div><div class="lab">${fmt(t, { weekday: 'long', month: 'short', day: 'numeric' })}</div><div style="font-size:17px;font-weight:600">${m.name}</div><div class="sm">${Math.round(m.fraction * 100)}% lit at 9 PM · day ${m.ageDays.toFixed(1)} of 29.5</div></div></div>
+        <button class="icon" data-calday="x" aria-label="Close details">×</button></div>
+      ${hit ? `<div class="moonc" style="font-size:14px;font-weight:600;margin-top:10px">${hit.quarter === 2 ? S.fullMoonName(hit.date, L.tz) + ' (full moon)' : hit.name} at ${time(hit.date)}</div>` : ''}
+      ${ecl.map((e) => `<div class="moonc" style="font-size:14px;font-weight:600;margin-top:6px">${e.kind} ${e.type} eclipse, ${e.visible ? 'visible here, peak ' + time(e.date) : 'not visible here'}</div>`).join('')}
+      ${line('Distance at 9 PM', (Math.round(mx.miles / 100) * 100).toLocaleString() + ' miles')}${line('In front of', mx.constellation)}
+      ${line('Moonrise', me.rise ? time(me.rise) : 'None this day')}${line('Moonset', me.set ? time(me.set) : 'None this day')}
+      ${line('Sunrise and sunset', sd.sunrise && sd.sunset ? span(sd.sunrise, sd.sunset) : 'None')}
+      ${line('Dark sky that night', dk.minutes ? dur(dk.minutes) : 'None, moon is up all night')}
+      ${dk.minutes ? `<div class="xs" style="text-align:right">${dk.spans.map((s) => span(s.from, s.to)).join(', ')}</div>` : ''}
+      ${off !== dayOff ? `<button class="ghost" style="width:100%;margin-top:12px" data-goto="${off}">Show this day in Today and Moon</button>` : ''}</div>`;
+  }
+  function moon(real) {
+    const L = st.loc, now = dayOff ? dayAt(real, dayOff, 21) : real, ms = S.moonState(now), pct = Math.round(ms.fraction * 100);
+    const mrs = dayOff ? S.moonRiseSet(viewDate(real), L.lat, L.lon) : S.moonRiseSet(now, L.lat, L.lon);
+    const ph = memo('ph' + Math.floor(now / 3600000), () => S.nextPhases(now, 4)), mx = S.moonDetail(now, L.lat, L.lon);
+    const fact = (a, b) => `<div class="row" style="font-size:14px;margin-top:6px"><span class="sm">${a}</span><strong style="text-align:right">${b}</strong></div>`;
     const icon = { 0: [0, true], 1: [0.5, true], 2: [1, true], 3: [0.5, false] };
     const phases = ph.map((q) => `<div>${moonSvg(icon[q.quarter][0], icon[q.quarter][1], 32)}<div style="font-weight:600">${q.quarter === 2 ? S.fullMoonName(q.date, L.tz) : q.name}</div><div class="xs">${dayShort(q.date)}</div><div class="xs">${time(q.date)}</div></div>`).join('');
     const wk = nights(now, 7), maxNight = Math.max.apply(null, wk.map((n) => n.nightMinutes).concat(1));
@@ -174,16 +247,23 @@
         : e.upAtPeak ? 'Visible here, peak ' + time(e.date) : 'Partly visible here, peak ' + time(e.date) + ' with the moon below the horizon';
       return `<div style="font-size:14px;margin-top:8px"><strong>${fmt(e.date, { month: 'short', day: 'numeric', year: 'numeric' })}</strong> · ${e.kind.toLowerCase()} ${e.type}<div class="${e.visible ? 'moonc' : 'sm'}" style="font-size:13px;font-weight:${e.visible ? 600 : 400}">${where}</div></div>`;
     }).join('');
-    return `<div><div class="lab">Moon · ${esc(L.label)}</div><h1>${ms.name}</h1></div>
+    return `<div><div class="lab">Moon · ${esc(L.label)}</div><h1>${ms.name}</h1></div>${dayNav(real)}
       <div class="card" style="display:flex;gap:16px;align-items:center">${moonSvg(ms.fraction, ms.waxing, 112, 'Moon ' + pct + ' percent lit, ' + ms.name)}
-        <div style="display:flex;flex-direction:column;gap:6px;font-size:14px"><div class="num moonc" style="font-size:30px">${pct}% lit</div>
+        <div style="display:flex;flex-direction:column;gap:6px;font-size:14px"><div class="num moonc" style="font-size:30px">${pct}% lit${dayOff ? ' <span class="xs">at 9 PM</span>' : ''}</div>
         <div>Moonrise <strong>${time(mrs.rise)}</strong> <span class="xs">${mrs.rise ? fmt(mrs.rise, { weekday: 'short' }) : ''}</span></div>
         <div>Moonset <strong>${time(mrs.set)}</strong> <span class="xs">${mrs.set ? fmt(mrs.set, { weekday: 'short' }) : ''}</span></div>
         <div class="sm">Day ${ms.ageDays.toFixed(1)} of 29.5</div></div></div>
-      <div class="card"><div class="lab" style="margin-bottom:10px">Next phases</div><div class="phases">${phases}</div></div>
-      <div class="card"><div class="lab" style="margin-bottom:10px">Dark-sky hours, next 7 nights</div><div class="night">${week}</div>
+      <div class="card"><div class="lab" style="margin-bottom:4px">Moon details${dayOff ? ' at 9 PM' : ' right now'}</div>
+        ${fact('Distance from Earth', (Math.round(mx.miles / 100) * 100).toLocaleString() + ' miles')}
+        ${fact('Apparent size', (mx.diamDeg * 60).toFixed(1) + ' arcminutes')}
+        ${fact('In front of', mx.constellation)}
+        ${fact('Where to look', mx.altitude > 0 ? Math.round(mx.altitude) + '° up in the ' + mx.direction : 'Below the horizon')}
+        ${fact(mx.apsis.closest ? 'Next closest point' : 'Next farthest point', dayShort(mx.apsis.date) + ', ' + (Math.round(mx.apsis.miles / 100) * 100).toLocaleString() + ' mi')}
+        <div class="xs" style="margin-top:8px">Distance is center to center and averages about 238,900 miles. The constellation is the real one behind the moon, not the astrological sign.</div></div>
+      <div class="card"><div class="lab" style="margin-bottom:10px">${dayOff ? 'Phases after this day' : 'Next phases'}</div><div class="phases">${phases}</div></div>
+      <div class="card"><div class="lab" style="margin-bottom:10px">Dark-sky hours, ${dayOff ? '7 nights from this day' : 'next 7 nights'}</div><div class="night">${week}</div>
         <div class="sm" style="margin-top:10px">${bestLine}</div><div class="xs" style="margin-top:4px">Dark sky means the sun is 18° or more below the horizon and the moon is down.</div></div>
-      <div class="card">${calendar(now)}</div>
+      <div class="card">${calendar(real)}</div>
       <div class="card"><div class="lab" style="margin-bottom:4px">Eclipses</div>${eclRows}<div class="xs" style="margin-top:8px">Dates and times are for ${esc(L.label)}. Penumbral lunar eclipses are subtle and easy to miss.</div></div>`;
   }
 
@@ -335,7 +415,7 @@
         <div class="sm" id="msg" role="status" style="margin-top:8px">${esc(msg)}</div></div>
       <div class="card"><div class="lab" style="margin-bottom:8px">Saved places</div><div style="display:flex;flex-direction:column;gap:6px">${places}</div>
         <div class="xs" style="margin-top:10px">Now using ${esc(L.label)}: ${Math.abs(L.lat).toFixed(4)}° ${L.lat >= 0 ? 'N' : 'S'}, ${Math.abs(L.lon).toFixed(4)}° ${L.lon >= 0 ? 'E' : 'W'} (WGS84), time zone ${esc(L.tz)}${L.tzGuess ? ' (estimated from the map, confirmed when the app is online)' : ''}.</div></div>
-      <div class="card"><div class="lab" style="margin-bottom:8px">Sources and limits</div><div class="sm">Sun and moon positions: Astronomy Engine, checked against PyEphem to within one minute. ZIP codes: US Census Bureau 2024 ZCTA gazetteer, using each ZIP area's interior point. UV index: Open-Meteo forecast when online, otherwise a clear-sky formula (Madronich 2007) that ignores cloud. Rise and set times assume a flat horizon. Light plan rows carry their own evidence labels.</div><div class="sm" style="margin-top:8px">Vitamin D estimate: Holick\u2019s rule (a quarter of a burn dose on a quarter of the body is about 1,000 IU), scaled by UV dose, skin exposed, skin type, age and sun height. It leans low on purpose. The low-sun correction is Daymoon\u2019s own approximation. Burn doses by skin type are typical values and people vary. Only a 25(OH)D blood test shows vitamin D status. Guidance only, not medical advice.</div></div>`;
+      <div class="card"><div class="lab" style="margin-bottom:8px">Sources and limits</div><div class="sm">Sun and moon positions: Astronomy Engine, checked against PyEphem to within one minute. ZIP codes: US Census Bureau 2024 ZCTA gazetteer, using each ZIP area's interior point. UV index: Open-Meteo forecast when online, otherwise a clear-sky formula (Madronich 2007) that ignores cloud. Rise and set times assume a flat horizon. Moon photo: Gregory H. Revera, CC BY-SA 3.0, via Wikimedia Commons, cropped and resized; it is one fixed full-moon photo with the unlit part shaded, so the monthly wobble and the tilt of the disc are not shown. Light plan rows carry their own evidence labels.</div><div class="sm" style="margin-top:8px">Vitamin D estimate: Holick\u2019s rule (a quarter of a burn dose on a quarter of the body is about 1,000 IU), scaled by UV dose, skin exposed, skin type, age and sun height. It leans low on purpose. The low-sun correction is Daymoon\u2019s own approximation. Burn doses by skin type are typical values and people vary. Only a 25(OH)D blood test shows vitamin D status. Guidance only, not medical advice.</div></div>`;
   }
   function usePlace(p) { st.loc = p; if (!st.saved.some((q) => q.label === p.label)) st.saved.push(p); cache = {}; save(); fetchUv(true); queueSync(); }
   let zips = null;
@@ -383,6 +463,9 @@
     else if (b.id === 'cancelprof') { editing = null; render(); }
     else if (b.id === 'delprof') { st.profiles = st.profiles.filter((p) => p.id !== editing.id); st.sessions = st.sessions.filter((s) => s.pid !== editing.id); if (st.activeId === editing.id) st.activeId = st.profiles[0].id; editing = null; save(); render(); }
     else if (b.dataset.cal) { calOffset += +b.dataset.cal; render(); }
+    else if (b.dataset.day) { dayOff = b.dataset.day === '0' ? 0 : Math.max(-3660, Math.min(3660, dayOff + +b.dataset.day)); render(); }
+    else if (b.dataset.calday) { const v = +b.dataset.calday; calSel = !v || calSel === v ? null : v; render(); if (calSel && $('caldetail')) $('caldetail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    else if (b.dataset.goto) { dayOff = +b.dataset.goto; render(); window.scrollTo(0, 0); }
     else if (b.dataset.place) { usePlace(st.saved[+b.dataset.place]); msg = 'Switched to ' + st.loc.label + '.'; render(); }
     else if (b.dataset.del) { const gone = st.saved.splice(+b.dataset.del, 1)[0]; if (gone.label === st.loc.label) usePlace(st.saved[0]); save(); render(); }
     else if (b.id === 'geo') {

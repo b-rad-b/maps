@@ -11,6 +11,7 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 | File | Purpose |
 | --- | --- |
 | `sky.js` | Sun and moon math used by the app and the tests |
+| `moon-320.jpg` | Full moon photo by Gregory H. Revera, CC BY-SA 3.0, from Wikimedia Commons (`File:FullMoon2010.jpg`), cropped to the disc and resized to 320 px. Shown with the unlit part shaded; libration and disc tilt are not drawn. |
 | `dose.js` | Vitamin D estimate and burn guard; the formula and every assumption are in its header comment |
 | `app.js`, `app.css`, `index.html` | The app |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | Offline cache, Home Screen install, notification display. Bump `VERSION` in `sw.js` with each release |
@@ -40,6 +41,8 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 - Vitamin D window = sun 30 degrees or more above the horizon. This is a rule of thumb, not a measurement.
 - Light plan thresholds: sunrise to 10 degrees (sunrise light), above 10 degrees (UVA), above 30 degrees (UVB).
   The 10 degree UVA line is a working value. Rows from Jack Kruse are labeled limited evidence.
+- Day browsing: other days are shown as of local noon (sun) and 9 PM (moon). Peak UV for days beyond the 2-day forecast is the clear-sky estimate and is labeled so.
+- Moon details: distance is geocentric (center to center); apparent size is the geocentric angular diameter; constellation uses IAU boundaries; direction and height include standard refraction.
 - Dark-sky hours = sun 18 degrees or more below the horizon and the moon below the horizon, sampled every 2 minutes.
 - Lunar eclipses are "visible" when the moon is above the horizon at some point of the penumbral phase.
 - Moon drawing is not rotated for the observer's sky orientation.
@@ -57,9 +60,9 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 
 ## QA
 
-`node tests/sky.test.js`: 326 checks against PyEphem (independent VSOP87 code) for Vail, Indianapolis, Seattle
+`node tests/sky.test.js`: 440 checks against PyEphem (independent VSOP87 code) for Vail, Indianapolis, Seattle
 and Miami on 8 dates across 2026 and 2027. Worst differences: sunrise, sunset, moonrise, moonset and
-astronomical dusk 0.02 min; moon phase times 0.8 min; noon altitude 0.05 degrees; lit fraction 0.01 points.
+astronomical dusk 0.02 min; moon phase times 0.8 min; noon altitude 0.05 degrees; lit fraction 0.01 points; moon distance 12 km; moon direction under 0.01 degrees; moon height 0.08 degrees; constellation matched on all 32 rows.
 
 `node tests/dose.test.js`: 17 checks, including Holick's rule for each skin type and a second-source check against
 McKenzie, Liley and Bjorn (2009): about 1 minute of full-body summer noon sun for about 1,000 IU, and skin damage

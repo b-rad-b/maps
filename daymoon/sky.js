@@ -102,6 +102,18 @@
     const o = obs(lat, lon);
     return { rise: d(A.SearchRiseSet(A.Body.Moon, o, +1, date, 2)), set: d(A.SearchRiseSet(A.Body.Moon, o, -1, date, 2)) };
   }
+  /* Extra moon facts. Distance is center of Earth to center of Moon. Size is the apparent diameter from
+     Earth's center. Constellation uses the official IAU boundaries (the sky, not astrological signs).
+     Direction and height are for the observer, with standard refraction. */
+  const COMPASS = ['north', 'north-northeast', 'northeast', 'east-northeast', 'east', 'east-southeast', 'southeast', 'south-southeast', 'south', 'south-southwest', 'southwest', 'west-southwest', 'west', 'west-northwest', 'northwest', 'north-northwest'];
+  const compass = (az) => COMPASS[Math.round(((az % 360) + 360) % 360 / 22.5) % 16];
+  function moonDetail(date, lat, lon) {
+    const lib = A.Libration(date), o = obs(lat, lon), j = A.Equator(A.Body.Moon, date, o, false, true), eq = A.Equator(A.Body.Moon, date, o, true, true);
+    const hor = A.Horizon(date, o, eq.ra, eq.dec, 'normal'), ap = A.SearchLunarApsis(date);
+    return { km: lib.dist_km, miles: lib.dist_km / 1.609344, diamDeg: lib.diam_deg, constellation: A.Constellation(j.ra, j.dec).name,
+      azimuth: hor.azimuth, altitude: hor.altitude, direction: compass(hor.azimuth),
+      apsis: { closest: ap.kind === 0, date: ap.time.date, km: ap.dist_km, miles: ap.dist_km / 1.609344 } };
+  }
   const QUARTERS = ['New moon', 'First quarter', 'Full moon', 'Last quarter'];
   function nextPhases(date, count) {
     const out = []; let mq = A.SearchMoonQuarter(date);
@@ -152,5 +164,5 @@
     return out;
   }
 
-  return { guessTz, tzOffsetMin, localParts, localTime, startOfLocalDay, sunAltitude, moonAltitude, sunDay, sunCurve, clearSkyUVI, phaseName, moonState, moonRiseSet, nextPhases, fullMoonName, darkSky, lunarEclipses, solarEclipses, SYNODIC };
+  return { guessTz, tzOffsetMin, localParts, localTime, startOfLocalDay, sunAltitude, moonAltitude, sunDay, sunCurve, clearSkyUVI, phaseName, moonState, moonDetail, compass, moonRiseSet, nextPhases, fullMoonName, darkSky, lunarEclipses, solarEclipses, SYNODIC };
 });
