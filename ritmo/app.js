@@ -5,9 +5,10 @@
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  let st = { people: [{ name: 'Brad', sessions: [] }], cur: 0, age: 39, adj: -5, max: '', sync: {} };
+  let st = { people: [{ name: 'Brad', sessions: [] }], cur: 0, age: 39, adj: -5, max: '', sync: {}, health: { on: false }, sent: {} };
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && Array.isArray(v.people) && v.people.length) st = Object.assign(st, v); } catch (e) { /* first run or unreadable: start clean */ }
   st.sync = Object.assign({ url: '', code: '', since: 0, last: 0 }, st.sync);
+  st.health = Object.assign({ on: false }, st.health); st.sent = st.sent || {};
   st.cur = Math.min(st.people.length - 1, Math.max(0, st.cur | 0));
   const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '', syncing: false, syncMsg: '' };
   const me = () => st.people[st.cur];
@@ -120,6 +121,28 @@
     return h;
   }
 
+  /* Apple Health: opens a shortcut the person made once and passes one number. Ritmo cannot see whether Health saved it. */
+  function healthRow(s) {
+    if (!st.health.on) return '';
+    const h = S.healthSend(s);
+    if (!h) return '<span style="grid-column:1/-1">' + (s.sample ? 'Sample sessions cannot be sent to Apple Health.' : 'Nothing in this session can be sent to Apple Health.') + '</span>';
+    return '<span style="grid-column:1/-1;padding-top:6px"><button class="ghost" data-health="' + esc(s.id) + '">' + (st.sent[s.id] ? 'Sent to Health (send again)' : 'Send to Apple Health') + '</button>' +
+      '<span class="xs" style="display:block;margin-top:6px">Sends ' + h.value + ' ' + h.unit + ' as ' + h.what + ', dated when you tap.</span></span>';
+  }
+  function healthCard() {
+    const b = (t) => '<b style="color:var(--text)">' + t + '</b>', on = st.health.on;
+    return '<div class="card"><div class="row"><div class="lab">Apple Health</div><button class="pill" data-act="health" aria-pressed="' + on + '">' + (on ? 'Buttons on' : 'Buttons off') + '</button></div>' +
+      '<p class="sm">A web app cannot write to Health by itself. Make these shortcuts once in the Shortcuts app, with these exact names, then open a session in the Log and tap Send to Apple Health. They work the same way as your Daymoon shortcut.</p>' +
+      '<details><summary class="sm" style="color:var(--blue);min-height:44px;display:flex;align-items:center">How to make the four shortcuts</summary><div class="sm" style="display:flex;flex-direction:column;gap:10px;margin-top:6px">' +
+      '<p>For each one: tap +, name it exactly as shown, add the action, and tap Done. The first time each runs, allow it to write to Health.</p>' +
+      '<p>' + b('Ritmo Walk') + ' (MAF walks). Action: ' + b('Log Workout') + '. Type ' + b('Walking') + '. Duration: ' + b('Shortcut Input') + ', in ' + b('minutes') + '. If it will not save, set Distance to 0.</p>' +
+      '<p>' + b('Ritmo Intervals') + ' (4x4). Same as above with Type ' + b('High Intensity Interval Training') + '.</p>' +
+      '<p>' + b('Ritmo Resting HR') + ' (morning readings). Action: ' + b('Log Health Sample') + '. Type ' + b('Resting Heart Rate') + '. Value: ' + b('Shortcut Input') + '.</p>' +
+      '<p>' + b('Ritmo Mindful') + ' (coherence breathing). Two actions. First ' + b('Adjust Date') + ': subtract ' + b('Shortcut Input') + ' minutes from ' + b('Current Date') + '. Then ' + b('Log Health Sample') + ': Type ' + b('Mindful Minutes') + ', Start Date ' + b('Adjusted Date') + ', End Date ' + b('Current Date') + '.</p></div></details>' +
+      '<p class="xs">One way only: Ritmo cannot read Health or confirm an entry was saved, so check the first one of each kind in the Health app. Entries are dated when you tap, not when the session happened. Only a summary goes across, not the heartbeat curve. HRV is not sent, because Health\u2019s HRV number (SDNN) is a different measure from the one Ritmo uses (RMSSD). The morning number is a two-minute seated reading, close to but not the same as the resting heart rate an Apple Watch works out. These steps have not been confirmed on a real iPhone yet.</p>' +
+      (on ? '<p class="sm">Try each shortcut with a one-minute test entry. Delete the test entries in the Health app afterward.</p><div class="pills">' + [['maf', 'Test Walk'], ['x4', 'Test Intervals'], ['coh', 'Test Mindful']].map((t) => '<button class="pill" data-htest="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><p class="xs">There is no test for Resting HR, because a made-up heart rate does not belong in Health. Try that one with your first real morning reading.</p>' : '') + '</div>';
+  }
+
   const FILTERS = [['all', 'All'], ['maf', 'MAF'], ['x4', '4x4'], ['coh', 'Breathing'], ['morn', 'Morning']];
   function log() {
     const list = me().sessions.filter((s) => ui.filter === 'all' || s.type === ui.filter);
@@ -129,7 +152,7 @@
       const hl = headline(s), open = ui.open === s.id;
       return '<button class="item" data-open="' + esc(s.id) + '" aria-expanded="' + open + '"><span><b>' + S.TYPES[s.type] + '</b><br><span class="xs">' + esc(when(s.date)) + (s.type !== 'morn' && s.dur != null ? ' · ' + fmtDur(s.dur) : '') + '</span></span>' +
         '<span class="r"><b>' + esc(hl[0]) + '</b><br><span class="xs">' + esc(hl[1]) + '</span></span></button>' +
-        (open ? '<div class="more">' + details(s).map((d) => '<span>' + d[0] + '</span><b>' + esc(d[1]) + '</b>').join('') + '</div>' : '');
+        (open ? '<div class="more">' + details(s).map((d) => '<span>' + d[0] + '</span><b>' + esc(d[1]) + '</b>').join('') + healthRow(s) + '</div>' : '');
     }).join('') + '</div>';
     if (list.length > 200) h += '<p class="xs">Showing the newest 200. The CSV holds everything.</p>';
     return h + '<button class="ghost" data-act="csv">Export CSV (all ' + me().sessions.length + ' sessions)</button>';
@@ -150,8 +173,8 @@
       (sample ? '<button class="ghost warn" data-act="unsample">Remove sample data</button>' : (me().sessions.length ? '' : '<button class="ghost" data-act="sample">Load sample data</button>')) +
       (me().sessions.length && !sample ? '<button class="ghost warn" data-act="erase">Erase ' + esc(me().name) + '\u2019s sessions from this phone</button>' : '') +
       '<p class="xs">A backup file comes from Trends, Download backup on the live session page. Importing twice is safe: sessions already here are skipped.</p></div>' +
-      syncCard() +
-      '<div class="card"><div class="lab">Not built yet</div><p class="sm">Send to Apple Health and the optional morning reminder are the next pieces.</p></div>' +
+      syncCard() + healthCard() +
+      '<div class="card"><div class="lab">Not built yet</div><p class="sm">The optional morning reminder is the next piece.</p></div>' +
       '<div class="card"><div class="lab">About</div><p class="xs">Ritmo is a personal training log, not a medical device. Heart rate and HRV from a chest strap are good for spotting your own trends, not for diagnosing anything. Chest pain, fainting, or an irregular heartbeat are reasons to stop and see a doctor.</p></div>' +
       '<input type="file" id="file" accept="application/json,.json" hidden>';
   }
@@ -229,6 +252,9 @@
     else if (d.act === 'import') { $('file').click(); return; }
     else if (d.act === 'csv') { exportCsv(); return; }
     else if (d.act === 'sync') { syncNow(true); return; }
+    else if (d.htest) { location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(S.HEALTH[d.htest].shortcut) + '&input=text&text=1'; return; }
+    else if (d.act === 'health') { st.health.on = !st.health.on; save(); }
+    else if (d.health) { const s = me().sessions.find((x) => x.id === d.health), h = s && S.healthSend(s); if (!h) return; st.sent[s.id] = Date.now(); save(); render(); location.href = h.url; return; }
     else if (d.act === 'sample') { me().sessions = S.sample(new Date()); save(); ui.tab = 'today'; }
     else if (d.act === 'unsample') { me().sessions = me().sessions.filter((s) => !s.sample); save(); }
     else if (d.act === 'erase') { if (!window.confirm('Erase all of ' + me().name + '\u2019s sessions from this phone? This cannot be undone here.')) return; me().sessions = []; save(); }
