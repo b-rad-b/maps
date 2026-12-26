@@ -1,6 +1,6 @@
 {
-  "name": "Pulse",
-  "short_name": "Pulse",
+  "name": "Ritmo",
+  "short_name": "Ritmo",
   "description": "Personal heart rate training log: readiness, weekly minutes, trends.",
   "start_url": "./",
   "scope": "./",

@@ -1,4 +1,4 @@
-/* Run: node pulse/progress/tests/store.test.js */
+/* Run: node ritmo/tests/store.test.js */
 const assert = require('assert');
 const S = require('../store.js');
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok  ' + name); };

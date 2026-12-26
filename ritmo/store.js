@@ -1,7 +1,7 @@
-/* Pulse progress: pure data logic shared by the app and its tests. No DOM, no storage. */
+/* Ritmo: pure data logic shared by the app and its tests. No DOM, no storage. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.PulseStore = factory();
+  else root.RitmoStore = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   const DAY = 864e5;

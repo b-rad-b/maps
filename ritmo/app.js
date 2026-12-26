@@ -1,7 +1,7 @@
-/* Pulse progress: the phone side. Reads saved sessions, shows Today, Trends, Log and Settings. No network calls. */
+/* Ritmo: the phone side. Reads saved sessions, shows Today, Trends, Log and Settings. No network calls. */
 (function () {
   'use strict';
-  const S = window.PulseStore, KEY = 'pulse.progress.v1';
+  const S = window.RitmoStore, KEY = 'ritmo.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -150,7 +150,7 @@
       (me().sessions.length && !sample ? '<button class="ghost warn" data-act="erase">Erase ' + esc(me().name) + '\u2019s sessions from this phone</button>' : '') +
       '<p class="xs">A backup file comes from Trends, Download backup on the live session page. Importing twice is safe: sessions already here are skipped.</p></div>' +
       '<div class="card"><div class="lab">Not built yet</div><p class="sm">Automatic sync from the Chromebook, Send to Apple Health, and the optional morning reminder are the next pieces.</p></div>' +
-      '<div class="card"><div class="lab">About</div><p class="xs">Pulse is a personal training log, not a medical device. Heart rate and HRV from a chest strap are good for spotting your own trends, not for diagnosing anything. Chest pain, fainting, or an irregular heartbeat are reasons to stop and see a doctor.</p></div>' +
+      '<div class="card"><div class="lab">About</div><p class="xs">Ritmo is a personal training log, not a medical device. Heart rate and HRV from a chest strap are good for spotting your own trends, not for diagnosing anything. Chest pain, fainting, or an irregular heartbeat are reasons to stop and see a doctor.</p></div>' +
       '<input type="file" id="file" accept="application/json,.json" hidden>';
   }
 
@@ -173,7 +173,7 @@
     render();
   }
   function exportCsv() {
-    const name = 'pulse-' + me().name.replace(/[^\w-]+/g, '_') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+    const name = 'ritmo-' + me().name.replace(/[^\w-]+/g, '_') + '-' + new Date().toISOString().slice(0, 10) + '.csv';
     const file = new File([S.toCsv(me().sessions)], name, { type: 'text/csv' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
