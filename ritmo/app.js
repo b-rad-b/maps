@@ -1,4 +1,5 @@
-/* Ritmo: the phone side. Reads saved sessions, shows Today, Trends, Log and Settings. No network calls. */
+/* Ritmo: the phone side. Reads saved sessions, shows Today, Trends, Log and Settings. Network calls happen only
+   when sync or the morning reminder is switched on, and only to the addresses entered in Settings. */
 (function () {
   'use strict';
   const S = window.RitmoStore, L = window.RitmoLink, KEY = 'ritmo.v1';
@@ -9,8 +10,9 @@
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && Array.isArray(v.people) && v.people.length) st = Object.assign(st, v); } catch (e) { /* first run or unreadable: start clean */ }
   st.sync = Object.assign({ url: '', code: '', since: 0, last: 0, names: [] }, st.sync);
   st.health = Object.assign({ on: false }, st.health); st.sent = st.sent || {};
+  st.nudge = Object.assign({ on: false, url: '', id: '', time: '05:30', last: 0 }, st.nudge);
   st.cur = Math.min(st.people.length - 1, Math.max(0, st.cur | 0));
-  const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '', syncing: false, syncMsg: '' };
+  const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '', syncing: false, syncMsg: '', nudgeMsg: '' };
   const me = () => st.people[st.cur];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { ui.msg = 'Could not save on this device. Storage may be full.'; } }
 
@@ -143,6 +145,66 @@
       (on ? '<p class="sm">Try each shortcut with a one-minute test entry. Delete the test entries in the Health app afterward.</p><div class="pills">' + [['maf', 'Test Walk'], ['x4', 'Test Intervals'], ['coh', 'Test Mindful']].map((t) => '<button class="pill" data-htest="' + t[0] + '">' + t[1] + '</button>').join('') + '</div><p class="xs">There is no test for Resting HR, because a made-up heart rate does not belong in Health. Try that one with your first real morning reading.</p>' : '') + '</div>';
   }
 
+
+  /* ---------- Optional morning reminder ----------
+     A lock screen alert at a set time each morning, through the same small push service Daymoon uses (daymoon/push).
+     The service receives only the alert text and its times. It never receives a session, a heart rate or a name. */
+  const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const NUDGE = { title: 'Ritmo: morning reading', body: 'Strap on and sit still for the two minute reading before coffee.', tag: 'morning' }, NUDGE_DAYS = 14;
+  const nUrl = () => st.nudge.url.replace(/\/+$/, '');
+  const nApi = (path, body) => fetch(nUrl() + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || r.status)))));
+  const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const b64 = (u) => btoa(String.fromCharCode.apply(null, u));
+  function nudgeItems(extra) {
+    const p = /^(\d\d):(\d\d)$/.exec(st.nudge.time) || [0, '05', '30'];
+    const all = st.people.reduce((a, q) => a.concat(q.sessions), []);
+    return (extra || []).concat(S.nudgeTimes(new Date(), +p[1], +p[2], NUDGE_DAYS, all).map((t) => Object.assign({ t }, NUDGE)));
+  }
+  async function nudgeSync(extra) {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) { st.nudge.on = false; save(); throw new Error('This phone is no longer subscribed. Turn the reminder on again.'); }
+    const r = await nApi('/sync', { d: st.nudge.id, sub: sub.toJSON(), items: nudgeItems(extra) });
+    st.nudge.last = Date.now(); save(); return r.scheduled;
+  }
+  async function nudgeOn() {
+    if (!pushOk) throw new Error(isIos && !installed ? 'On iPhone, open Ritmo from its Home Screen icon first. Reminders do not work in a Safari tab.' : 'This browser does not support notifications.');
+    if (!/^https:\/\/[\w.-]+(:\d+)?$/.test(nUrl()) && !/^http:\/\/localhost(:\d+)?$/.test(nUrl())) throw new Error('Paste the push service address first. It starts with https://');
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked for Ritmo. Allow them in the phone\u2019s Settings, then try again.');
+    if (!st.nudge.id) st.nudge.id = crypto.randomUUID();
+    const key = keyBytes((await nApi('/key?d=' + st.nudge.id)).key), reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && b64(new Uint8Array(sub.options.applicationServerKey || [])) !== b64(key)) { await sub.unsubscribe(); sub = null; }
+    if (!sub) await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    st.nudge.on = true; save(); return nudgeSync();
+  }
+  async function nudgeOff() {
+    try { await nApi('/clear', { d: st.nudge.id }); } catch (e) { /* service unreachable: still unsubscribe here */ }
+    try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* nothing to undo */ }
+    st.nudge.on = false; save();
+  }
+  function nudgeRefresh() { if (st.nudge.on && pushOk) nudgeSync().catch(() => {}); }
+  function nudgeCard() {
+    const N = st.nudge, hint = isIos && !installed ? 'On iPhone this needs Ritmo opened from its Home Screen icon.' : !pushOk ? 'This browser does not support notifications.' : '';
+    return '<div class="card"><div class="row"><div class="lab">Morning reminder</div><span class="xs">' + (N.on ? 'On' : 'Off') + '</span></div>' +
+      '<p class="sm">Optional. One lock screen alert each morning to take the two minute readiness reading on the computer. It skips a day once that morning\u2019s reading has synced to this phone.</p>' +
+      '<label class="row">Time<input class="in" id="ntime" type="time" style="width:160px" value="' + esc(N.time) + '"></label>' +
+      '<label class="sm" for="nurl">Push service address (the same one as in Daymoon, under Settings, Reminders)</label>' +
+      '<input class="in" id="nurl" style="width:100%;text-align:left" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://daymoon-push.your-name.workers.dev" value="' + esc(N.url) + '">' +
+      (hint ? '<p class="sm orange">' + hint + '</p>' : '') +
+      '<div class="pills"><button class="pill" data-act="' + (N.on ? 'nudgeoff' : 'nudgeon') + '" aria-pressed="' + N.on + '">' + (N.on ? 'Turn off' : 'Turn on') + '</button>' + (N.on ? '<button class="pill" data-act="nudgetest">Send a test</button>' : '') + '</div>' +
+      (ui.nudgeMsg ? '<p class="sm" role="status">' + esc(ui.nudgeMsg) + '</p>' : '') +
+      '<p class="xs">The alert is scheduled ' + NUDGE_DAYS + ' days ahead and renews each time you open Ritmo, so it stops by itself if you stop opening the app. The push service receives only the alert text and its times, never your sessions. Delivery depends on Apple\u2019s notification service and can run a few minutes late.</p></div>';
+  }
+  function nudgeDo(act) {
+    ui.nudgeMsg = 'Working\u2026'; render();
+    const job = act === 'nudgeon' ? nudgeOn().then((n) => 'The reminder is on. ' + n + ' mornings scheduled.')
+      : act === 'nudgeoff' ? nudgeOff().then(() => 'The reminder is off and this phone is unsubscribed.')
+      : nudgeSync([{ t: Date.now() + 5000, title: 'Ritmo', body: 'Reminders are working.', tag: 'test' }]).then(() => 'Test sent. It should arrive within a minute. Lock the phone to see it on the lock screen.');
+    job.then((m) => { ui.nudgeMsg = m; render(); }).catch((e) => { ui.nudgeMsg = e && e.message === 'Failed to fetch' ? 'Could not reach the push service. Check the address and your connection.' : (e && e.message) || 'Something went wrong.'; render(); });
+  }
+
   const FILTERS = [['all', 'All'], ['maf', 'MAF'], ['x4', '4x4'], ['coh', 'Breathing'], ['morn', 'Morning']];
   function log() {
     const list = me().sessions.filter((s) => ui.filter === 'all' || s.type === ui.filter);
@@ -173,8 +235,7 @@
       (sample ? '<button class="ghost warn" data-act="unsample">Remove sample data</button>' : (me().sessions.length ? '' : '<button class="ghost" data-act="sample">Load sample data</button>')) +
       (me().sessions.length && !sample ? '<button class="ghost warn" data-act="erase">Erase ' + esc(me().name) + '\u2019s sessions from this phone</button>' : '') +
       '<p class="xs">A backup file comes from Trends, Download backup on the live session page. Importing twice is safe: sessions already here are skipped.</p></div>' +
-      syncCard() + healthCard() +
-      '<div class="card"><div class="lab">Not built yet</div><p class="sm">The optional morning reminder is the next piece.</p></div>' +
+      syncCard() + healthCard() + nudgeCard() +
       '<div class="card"><div class="lab">About</div><p class="xs">Ritmo is a personal training log, not a medical device. Heart rate and HRV from a chest strap are good for spotting your own trends, not for diagnosing anything. Chest pain, fainting, or an irregular heartbeat are reasons to stop and see a doctor.</p></div>' +
       '<input type="file" id="file" accept="application/json,.json" hidden>';
   }
@@ -211,7 +272,7 @@
         p.sessions = p.sessions.filter((s) => !s.sample);
         const r = S.merge(p.sessions, b.sessions); p.sessions = r.sessions; added += r.added;
       });
-      y.since = got.newest; y.last = Date.now(); save();
+      y.since = got.newest; y.last = Date.now(); save(); if (added) nudgeRefresh();
       ui.syncMsg = !got.found ? 'Connected, but nothing has been uploaded with this code yet. Tap Sync now on the live session page.' : added ? 'Added ' + added + ' new session' + (added === 1 ? '' : 's') + '.' : 'Up to date.';
       if (added && !manual) ui.msg = added + ' new session' + (added === 1 ? '' : 's') + ' synced from the computer.';
     } catch (e) { ui.syncMsg = e.message; }
@@ -255,6 +316,7 @@
     else if (d.act === 'csv') { exportCsv(); return; }
     else if (d.act === 'sync') { syncNow(true); return; }
     else if (d.htest) { location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(S.HEALTH[d.htest].shortcut) + '&input=text&text=' + (d.htest === 'coh' ? S.mindfulMinutes(1, new Date().getSeconds()) : 1); return; }
+    else if (d.act === 'nudgeon' || d.act === 'nudgeoff' || d.act === 'nudgetest') { nudgeDo(d.act); return; }
     else if (d.act === 'health') { st.health.on = !st.health.on; save(); }
     else if (d.health) { const s = me().sessions.find((x) => x.id === d.health), h = s && S.healthSend(s); if (!h) return; st.sent[s.id] = Date.now(); save(); render(); location.href = s.type === 'coh' ? h.url.replace(/text=\d+$/, 'text=' + S.mindfulMinutes(h.value, new Date().getSeconds())) : h.url; return; }
     else if (d.act === 'sample') { me().sessions = S.sample(new Date()); save(); ui.tab = 'today'; }
@@ -270,6 +332,8 @@
     if (t.id === 'who') st.cur = +t.value;
     else if (t.id === 'code') { st.sync.code = L.clean(t.value) || t.value.trim().slice(0, 40); st.sync.since = 0; st.sync.names = []; ui.syncMsg = t.value.trim() && !L.clean(t.value) ? 'That code is not valid yet. It should be 16 letters and numbers.' : ''; save(); render(); if (L.clean(t.value)) syncNow(true); return; }
     else if (t.id === 'surl') { const v = t.value.trim(); st.sync.url = /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(v) ? v : ''; st.sync.since = 0; st.sync.names = []; ui.syncMsg = v && !st.sync.url ? 'The address must look like https://name.workers.dev' : ''; save(); render(); if (st.sync.url) syncNow(true); return; }
+    else if (t.id === 'ntime') { if (/^\d\d:\d\d$/.test(t.value)) st.nudge.time = t.value; save(); render(); nudgeRefresh(); return; }
+    else if (t.id === 'nurl') { st.nudge.url = t.value.trim(); save(); return; }
     else if (t.id === 'rename') me().name = t.value.trim().slice(0, 40) || me().name;
     else if (t.id === 'age') st.age = Math.min(90, Math.max(14, Math.round(+t.value) || 39));
     else if (t.id === 'adj') st.adj = +t.value;
@@ -281,5 +345,5 @@
   render();
   syncNow(false);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - st.sync.last > 60000) syncNow(false); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').then(() => { if (Date.now() - st.nudge.last > 6 * 3600000) nudgeRefresh(); }).catch(() => {});
 })();

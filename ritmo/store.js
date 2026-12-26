@@ -152,5 +152,17 @@
      second half of a minute keeps the stored length within 30 seconds of the session. Seen on a real iPhone, 2026-12-25. */
   function mindfulMinutes(minutes, clockSeconds) { return Math.max(0, minutes - (clockSeconds >= 30 ? 1 : 0)); }
 
-  return { HEALTH, healthSend, mindfulMinutes, KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
+  /* Times for the optional morning reminder: one per day at hh:mm local time for the next `days` days, as
+     millisecond timestamps. Today is left out when the time has passed or a morning reading is already saved
+     today. Built from local calendar fields, so the alert stays at the same clock time across a daylight saving change. */
+  function nudgeTimes(now, hh, mm, days, sessions) {
+    const done = (sessions || []).some((s) => s.type === 'morn' && !s.sample && new Date(s.date).toDateString() === now.toDateString()), out = [];
+    for (let i = 0; i < days; i++) {
+      const t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, hh, mm, 0, 0).getTime();
+      if (t > now.getTime() && !(i === 0 && done)) out.push(t);
+    }
+    return out;
+  }
+
+  return { HEALTH, healthSend, mindfulMinutes, nudgeTimes, KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
 });
