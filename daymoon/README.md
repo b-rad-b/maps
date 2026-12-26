@@ -11,6 +11,7 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 | File | Purpose |
 | --- | --- |
 | `sky.js` | Sun and moon math used by the app and the tests |
+| `log.js` | CSV export and import and the IU to microgram conversion for Apple Health |
 | `moon-320.jpg` | Full moon photo by Gregory H. Revera, CC BY-SA 3.0, from Wikimedia Commons (`File:FullMoon2010.jpg`), cropped to the disc and resized to 320 px. Shown with the unlit part shaded; libration and disc tilt are not drawn. |
 | `dose.js` | Vitamin D estimate and burn guard; the formula and every assumption are in its header comment |
 | `app.js`, `app.css`, `index.html` | The app |
@@ -56,6 +57,9 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 - Reminders: the app computes alert times for the next 14 days and sends only the alert text and times to the push
   service. Session warn and stop alerts are forecast predictions. After an update the app shows the new version on
   its second open, because the cached copy is served first.
+- Log: supplements are entered by hand in IU and added to the day's total next to the sun estimate. The total mixes a label amount with an estimate, so it is a rough guide.
+- CSV: one row per sun session or supplement, all people, times in UTC (ISO 8601). Import adds rows that are not already present, matches people by name (creating a person if needed), skips rows it cannot read and reports the count, and never deletes. Text that starts with =, +, - or @ is prefixed with an apostrophe on export so spreadsheets do not run it as a formula.
+- Apple Health: a web app cannot use HealthKit. The Send to Apple Health button opens a shortcut the user makes once (`shortcuts://run-shortcut?name=...&input=text&text=<mcg>`) whose single action is Log Health Sample, type Vitamin D, unit mcg. Amount sent = IU / 40. Health stores it as Dietary Vitamin D at the time of the tap. One way only: the app cannot read Health or confirm the write. Not yet verified on a real iPhone.
 - Guidance only, not medical advice.
 
 ## QA
@@ -63,6 +67,8 @@ offline Home Screen install and lock screen reminders. The full log with supplem
 `node tests/sky.test.js`: 440 checks against PyEphem (independent VSOP87 code) for Vail, Indianapolis, Seattle
 and Miami on 8 dates across 2026 and 2027. Worst differences: sunrise, sunset, moonrise, moonset and
 astronomical dusk 0.02 min; moon phase times 0.8 min; noon altitude 0.05 degrees; lit fraction 0.01 points; moon distance 12 km; moon direction under 0.01 degrees; moon height 0.08 degrees; constellation matched on all 32 rows.
+
+`node tests/log.test.js`: 16 checks (CSV round trip with quotes, commas and line breaks, bad rows, foreign files, IU to mcg).
 
 `node tests/dose.test.js`: 17 checks, including Holick's rule for each skin type and a second-source check against
 McKenzie, Liley and Bjorn (2009): about 1 minute of full-body summer noon sun for about 1,000 IU, and skin damage

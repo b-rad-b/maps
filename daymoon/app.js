@@ -3,16 +3,16 @@
    (Open-Meteo, CC BY 4.0) and the bundled ZIP table (data/zcta.txt, US Census 2024 gazetteer). */
 (function () {
   'use strict';
-  const S = window.Sky, D = window.Dose, KEY = 'daymoon.v1', DAY = 86400000;
+  const S = window.Sky, D = window.Dose, LG = window.Log, KEY = 'daymoon.v1', DAY = 86400000;
   const VAIL = { label: 'Vail, AZ', lat: 32.0476, lon: -110.712, tz: 'America/Phoenix', elev: 980 };
   const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   // ---------- state ----------
-  let st = { loc: VAIL, saved: [VAIL], uv: null, profiles: [{ id: 'p1', name: 'Brad', age: null, type: null, goal: 600 }], activeId: 'p1', sessions: [], live: null, preset: 1, sunscreen: false,
+  let st = { loc: VAIL, saved: [VAIL], uv: null, profiles: [{ id: 'p1', name: 'Brad', age: null, type: null, goal: 600 }], activeId: 'p1', sessions: [], supps: [], health: { on: false, name: 'Daymoon to Health' }, live: null, preset: 1, sunscreen: false,
     push: { url: '', id: '', on: false, last: 0, opts: { session: true, uv: true, moon: true, sunrise: false, dim: false } } };
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.loc) st = Object.assign(st, raw); } catch (e) { /* first run */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
-  let tab = 'today', calOffset = 0, dayOff = 0, calSel = null, msg = '', pmsg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
+  let lmsg = '', tab = 'today', calOffset = 0, dayOff = 0, calSel = null, msg = '', pmsg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
   const prof = () => st.profiles.find((p) => p.id === st.activeId) || st.profiles[0];
   const typeLabel = (p) => (p.type ? 'Type ' + D.TYPES[p.type - 1][0] : 'Type II assumed');
   const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -139,13 +139,13 @@
     const uv = uvAt(sd.noon, sd.noonAlt), p = prof(), pr = params(p, { preset: st.preset, sunscreen: false }), rate = D.iuPerMin(uv.uvi, sd.noonAlt, pr);
     const eve = dayAt(now, dayOff, 21), ms = S.moonState(eve), me = moonEvents(S.startOfLocalDay(v, L.tz));
     const dk = memo('dark' + locKey() + dayKey(v), () => S.darkSky(v, L.lat, L.lon, L.tz));
-    const k = dayKey(v), logged = st.sessions.filter((s) => s.pid === p.id && dayKey(new Date(s.start)) === k), got = logged.reduce((a, x) => a + x.iu, 0);
+    const k = dayKey(v), logged = st.sessions.filter((s) => s.pid === p.id && dayKey(new Date(s.start)) === k), got = logged.reduce((a, x) => a + x.iu, 0) + st.supps.filter((x) => x.pid === p.id && dayKey(new Date(x.t)) === k).reduce((a, x) => a + x.iu, 0);
     const past = dayOff < 0, goalMin = rate >= 0.5 ? Math.ceil(p.goal / rate) : 0, burnMin = D.minutesTo(uv.uvi, pr, 0, D.STOP);
     const est = rate < 0.5 ? 'Little or no vitamin D from the sun at midday.' : 'About ' + Math.round(rate) + ' IU a minute at midday in ' + D.PRESETS[st.preset].name.toLowerCase() + '. ' +
       (goalMin <= burnMin ? 'The ' + p.goal.toLocaleString() + ' IU goal takes about ' + dur(goalMin) + '.' : 'The burn guard would stop a session after about ' + dur(Math.floor(burnMin)) + ', before the ' + p.goal.toLocaleString() + ' IU goal.');
     return `<div class="row"><div><div class="lab">${past ? 'Looking back' : 'Looking ahead'}</div><h1>${esc(L.label)}</h1></div>
         <button class="pill" data-tab="settings">Change place</button></div>${dayNav(now)}
-      ${past ? `<div class="card"><div class="lab">Logged that day · ${esc(p.name)}</div><div class="num">${Math.round(got).toLocaleString()} <span class="sm">of ${p.goal.toLocaleString()} IU${logged.length ? ' in ' + logged.length + (logged.length > 1 ? ' sessions' : ' session') : ', no sessions'}</span></div></div>` : ''}
+      ${past ? `<div class="card"><div class="lab">Logged that day · ${esc(p.name)}</div><div class="num">${Math.round(got).toLocaleString()} <span class="sm">of ${p.goal.toLocaleString()} IU${logged.length ? ', ' + logged.length + (logged.length > 1 ? ' sun sessions' : ' sun session') : ', no sun sessions'}</span></div></div>` : ''}
       <div class="card"><div class="stats"><div><div class="lab">Peak UV index</div><div class="num">${uv.uvi.toFixed(1)} <span class="sm">${uvWord(uv.uvi)}</span></div></div>
         <div><div class="lab">Peak sun height</div><div class="num">${sd.noonAlt.toFixed(0)}°</div></div></div>
         <div class="sm" style="margin-top:8px">${est}</div><div class="xs" style="margin-top:4px">${uv.source} · ${esc(p.name)}, ${typeLabel(p)}${uv.source.indexOf('Clear') === 0 ? '. Cloud would lower this.' : ''}</div></div>
@@ -167,17 +167,19 @@
     else if (now < sd.up30) status = 'Vitamin D window opens at ' + time(sd.up30) + '.';
     else if (now <= sd.down30) status = 'In the vitamin D window until ' + time(sd.down30) + '.';
     else status = 'Today\u2019s vitamin D window closed at ' + time(sd.down30) + '.';
-    const up = mrs.rise && mrs.set && mrs.set < mrs.rise, lc = liveCalc(now), rate = D.iuPerMin(uv.uvi, alt, params(lc.p, { preset: st.preset, sunscreen: false }));
+    const up = mrs.rise && mrs.set && mrs.set < mrs.rise, lc = liveCalc(now), supp = st.supps.filter((x) => x.pid === lc.p.id && isToday(x.t)).reduce((a, x) => a + x.iu, 0), tot = lc.iu + supp, C = 339.3, sunArc = C * Math.min(1, lc.iu / lc.p.goal), supArc = Math.max(0, C * Math.min(1, tot / lc.p.goal) - sunArc), rate = D.iuPerMin(uv.uvi, alt, params(lc.p, { preset: st.preset, sunscreen: false }));
     return `<div class="row"><div><div class="lab">${fmt(now, { weekday: 'short', month: 'short', day: 'numeric' })} · ${time(now)}</div><h1>${esc(L.label)}</h1></div>
         <button class="pill" data-tab="settings">Change place</button></div>${dayNav(now)}
       <div class="card" style="display:flex;gap:16px;align-items:center">
-        <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="${Math.round(lc.iu)} of ${lc.p.goal} IU today"><circle cx="62" cy="62" r="54" fill="none" stroke="#2A3A56" stroke-width="10"/>
-          ${lc.iu >= 1 ? `<circle cx="62" cy="62" r="54" fill="none" stroke="#F6B93B" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(339.3 * Math.min(1, lc.iu / lc.p.goal)).toFixed(1)} 339.3" transform="rotate(-90 62 62)"/>` : ''}
-          <text x="62" y="60" text-anchor="middle" fill="#F2F5FA" font-size="26" font-weight="600">${Math.round(lc.iu).toLocaleString()}</text><text x="62" y="80" text-anchor="middle" fill="#A9B6CC" font-size="12">of ${lc.p.goal.toLocaleString()} IU</text></svg>
+        <svg width="124" height="124" viewBox="0 0 124 124" role="img" aria-label="${Math.round(tot)} of ${lc.p.goal} IU today${supp ? ', ' + Math.round(lc.iu) + ' from sun and ' + Math.round(supp) + ' from supplements' : ''}"><circle cx="62" cy="62" r="54" fill="none" stroke="#2A3A56" stroke-width="10"/>
+          ${supArc >= 1 ? `<circle cx="62" cy="62" r="54" fill="none" stroke="#8FC1FF" stroke-width="10" stroke-dasharray="${supArc.toFixed(1)} ${C}" stroke-dashoffset="${(-sunArc).toFixed(1)}" transform="rotate(-90 62 62)"/>` : ''}
+          ${lc.iu >= 1 ? `<circle cx="62" cy="62" r="54" fill="none" stroke="#F6B93B" stroke-width="10" ${supArc >= 1 ? '' : 'stroke-linecap="round" '}stroke-dasharray="${sunArc.toFixed(1)} ${C}" transform="rotate(-90 62 62)"/>` : ''}
+          <text x="62" y="60" text-anchor="middle" fill="#F2F5FA" font-size="26" font-weight="600">${Math.round(tot).toLocaleString()}</text><text x="62" y="80" text-anchor="middle" fill="#A9B6CC" font-size="12">of ${lc.p.goal.toLocaleString()} IU</text></svg>
         <div style="display:flex;flex-direction:column;gap:6px"><div><div class="lab">UV index now</div><div class="num">${uv.uvi.toFixed(1)} <span class="sm">${uvWord(uv.uvi)}</span></div></div>
           <div><div class="lab">Sun height</div><div class="num">${alt > 0 ? alt.toFixed(0) + '°' : 'Down'}</div></div>
           <div class="sm">${rate >= 0.5 ? 'About ' + Math.round(rate) + ' IU a minute in ' + D.PRESETS[st.preset].name.toLowerCase() : 'No vitamin D from the sun right now'}</div></div></div>
-      <div class="card" style="padding:12px 16px"><div style="font-weight:600" class="sunc">${status}</div><div class="xs" style="margin-top:4px">${uv.source} · ${esc(lc.p.name)}, ${typeLabel(lc.p)}</div></div>
+      <div class="card" style="padding:12px 16px"><div style="font-weight:600" class="sunc">${status}</div><div class="xs" style="margin-top:4px">${uv.source} · ${esc(lc.p.name)}, ${typeLabel(lc.p)}</div>
+        ${supp ? `<div class="xs" style="margin-top:4px"><span class="sunc">■</span> Sun ${Math.round(lc.iu).toLocaleString()} IU · <span class="moonc">■</span> supplements ${Math.round(supp).toLocaleString()} IU</div>` : ''}</div>
       <button class="cta" data-tab="session">${st.live ? 'Session running: open timer' : 'Start sun session'}</button>
       <div class="card"><div class="row"><div class="lab">Vitamin D window</div><div class="when sunc" style="font-size:14px;font-weight:600">${sd.up30 ? span(sd.up30, sd.down30) : 'None today'}</div></div>
         <div style="margin-top:8px">${chart(sd, now)}</div><div class="sm" style="margin-top:6px">Peak sun height today is ${sd.noonAlt.toFixed(1)}° at ${time(sd.noon)}.</div></div>
@@ -281,7 +283,7 @@
     const live = `<div class="card" style="text-align:center"><div class="num" style="font-size:56px;line-height:1">${clock}</div><div class="sm" style="margin-top:4px">minutes in the sun</div>
         <div class="num sunc" style="font-size:30px;margin-top:12px">+${Math.round(lc.run ? lc.run.iu : 0).toLocaleString()} IU</div>
         <div class="sm">${o.sunscreen ? 'Sunscreen on: no vitamin D counted' : 'about ' + Math.round(rate) + ' IU a minute'}${why ? '. ' + why : ''}</div>
-        ${lastSaved && !st.live ? `<div class="sm moonc" style="margin-top:8px" role="status">Saved: ${Math.round(lastSaved.minutes)} min, ${Math.round(lastSaved.iu).toLocaleString()} IU.</div>` : ''}</div>
+        ${lastSaved && !st.live ? `<div class="sm moonc" style="margin-top:8px" role="status">Saved: ${Math.round(lastSaved.minutes)} min, ${Math.round(lastSaved.iu).toLocaleString()} IU.</div>${st.health.on && lastSaved.iu >= 1 ? `<div style="margin-top:8px">${healthBtn('s', lastSaved.start, lastSaved.sent)}</div>` : ''}` : ''}</div>
       <div class="card"><div class="row"><div class="lab">Burn guard, today</div><div style="font-size:14px;font-weight:600">${level === 2 ? 'Stop: cover up now' : level === 1 ? 'Warning: ' + pct.toFixed(0) + '% of burn dose' : pct.toFixed(0) + '% of burn dose'}</div></div>
         <div class="meter" role="img" aria-label="Burn dose ${pct.toFixed(0)} percent"><i style="width:${pct.toFixed(1)}%;background:${level === 2 ? '#FF7A59' : level === 1 ? '#FFC9A8' : '#8FC1FF'}"></i><b style="left:50%"></b><b style="left:75%"></b></div>
         <div class="scale xs"><span>0</span><span style="left:50%">warn</span><span style="left:75%">stop</span><span style="left:100%">burn</span></div>
@@ -328,6 +330,62 @@
   const api = (path, body) => fetch(pushUrl() + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || r.status)))));
   const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   // When the running session will cross the warn and stop lines, from the forecast
+  // ---------- Log, supplements, Apple Health, CSV ----------
+  const healthBtn = (kind, id, sent) => `<button class="pill" data-health="${kind}${id}" style="min-height:36px;font-size:13px">${sent ? 'Sent to Health ✓ (send again)' : 'Send to Apple Health'}</button>`;
+  /* Apple Health cannot be reached from a web app. This opens a shortcut the person made once in the Shortcuts app
+     and hands it the amount in micrograms (1 mcg = 40 IU). Daymoon cannot see whether Health saved it. */
+  function sendHealth(key) {
+    const kind = key[0], id = +key.slice(1), e = kind === 's' ? st.sessions.find((x) => x.start === id) : st.supps.find((x) => x.t === id);
+    if (!e) return; e.sent = true; save();
+    location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(st.health.name) + '&input=text&text=' + encodeURIComponent(LG.iuToMcg(e.iu));
+  }
+  function logTab(now) {
+    const p = prof(), days = {}, order = [];
+    const put = (t, e) => { const k = dayKey(new Date(t)); if (!days[k]) { days[k] = { t, items: [], sun: 0, sup: 0 }; order.push(k); } days[k].items.push(e); if (e.kind === 's') days[k].sun += e.iu; else days[k].sup += e.iu; };
+    st.sessions.filter((x) => x.pid === p.id).forEach((x) => put(x.start, { kind: 's', t: x.start, iu: x.iu, sent: x.sent, text: time(new Date(x.start)) + ', ' + Math.round(x.minutes) + ' min sun, ' + D.PRESETS[x.preset].name.toLowerCase() + (x.sunscreen ? ', sunscreen' : '') }));
+    st.supps.filter((x) => x.pid === p.id).forEach((x) => put(x.t, { kind: 'u', t: x.t, iu: x.iu, sent: x.sent, text: time(new Date(x.t)) + ', supplement' + (x.note ? ', ' + esc(x.note) : '') }));
+    order.sort((a, b) => days[b].t - days[a].t);
+    let sum7 = 0; for (let i = 0; i < 7; i++) { const d = days[dayKey(dayAt(now, -i, 12))]; if (d) sum7 += d.sun + d.sup; }
+    const list = order.slice(0, 90).map((k) => { const d = days[k]; d.items.sort((a, b) => b.t - a.t);
+      return `<div class="card"><div class="row"><strong>${fmt(new Date(d.t), { weekday: 'short', month: 'short', day: 'numeric' })}</strong><span class="num" style="font-size:18px">${Math.round(d.sun + d.sup).toLocaleString()} IU</span></div>
+        <div class="xs"><span class="sunc">■</span> Sun ${Math.round(d.sun).toLocaleString()} · <span class="moonc">■</span> supplements ${Math.round(d.sup).toLocaleString()} · goal ${p.goal.toLocaleString()}</div>
+        ${d.items.map((e) => `<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px"><div class="row" style="font-size:14px"><span>${e.text}</span><span style="white-space:nowrap"><strong>${Math.round(e.iu).toLocaleString()} IU</strong> <button class="icon" data-${e.kind === 's' ? 'delsess' : 'delsupp'}="${e.t}" aria-label="Delete this entry">×</button></span></div>${st.health.on && e.iu >= 1 ? healthBtn(e.kind, e.t, e.sent) : ''}</div>`).join('')}</div>`; }).join('');
+    return `<div><div class="lab">Log · ${esc(p.name)}</div><h1>Vitamin D log</h1></div>
+      <div class="card"><div class="stats"><div><div class="lab">7-day average</div><div class="num">${Math.round(sum7 / 7).toLocaleString()} <span class="sm">IU a day</span></div></div><div><div class="lab">Daily goal</div><div class="num">${p.goal.toLocaleString()} <span class="sm">IU</span></div></div></div></div>
+      <div class="card"><div class="lab" style="margin-bottom:8px">Add a supplement</div>
+        <form id="suppform" style="display:flex;flex-direction:column;gap:8px"><label class="sm" for="siu">Amount in IU (1 mcg = 40 IU)</label><input class="in" id="siu" inputmode="numeric" pattern="[0-9]{1,6}" required>
+        <div style="display:flex;gap:8px">${[1000, 2000, 5000].map((v) => `<button type="button" class="pill" data-siu="${v}" style="flex:1">${v.toLocaleString()}</button>`).join('')}</div>
+        <label class="sm" for="snote">Note (optional)</label><input class="in" id="snote" maxlength="40" placeholder="For example, D3 with K2">
+        <button class="ghost" type="submit">Add for today</button></form>
+        <div class="xs" style="margin-top:8px">Supplement amounts are what the label says. The sun amounts are estimates, so the total is a rough guide and not a dose to manage by.</div></div>
+      ${list || '<div class="card sm">Nothing logged yet. Sun sessions you save and supplements you add will show up here.</div>'}
+      <div class="card"><div class="lab" style="margin-bottom:8px">Back up or move the log</div><div style="display:flex;gap:8px"><button class="ghost" id="csvout" style="flex:1">Export CSV</button><label class="pill" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">Import CSV<input type="file" id="csvin" accept=".csv,text/csv" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+        <div class="sm" role="status" style="margin-top:8px">${esc(lmsg)}</div><div class="xs" style="margin-top:4px">The export holds every person's sessions and supplements. Times are in UTC. Importing adds entries that are not already here and never deletes.</div></div>`;
+  }
+  function exportCsv() {
+    const names = {}; st.profiles.forEach((p) => { names[p.id] = p.name; });
+    const csv = LG.toCsv(st.sessions, st.supps, names, D.PRESETS.map((x) => x.name)), name = 'daymoon-log-' + new Date().toISOString().slice(0, 10) + '.csv';
+    const file = typeof File === 'function' ? new File([csv], name, { type: 'text/csv' }) : null;
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: 'Daymoon log' }).catch(() => {}); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    lmsg = 'Exported ' + (st.sessions.length + st.supps.length) + ' entries.';
+  }
+  function importCsv(text) {
+    const got = LG.fromCsv(text, D.PRESETS.map((x) => x.name)), pidFor = (name) => { let p = st.profiles.find((q) => q.name.toLowerCase() === name.toLowerCase()); if (!p && name) { p = { id: 'p' + Date.now() + st.profiles.length, name: name.slice(0, 24), age: null, type: null, goal: 600 }; st.profiles.push(p); } return (p || prof()).id; };
+    let added = 0;
+    got.sessions.forEach((x) => { const pid = pidFor(x.person); if (st.sessions.some((y) => y.pid === pid && y.start === x.start)) return; delete x.person; st.sessions.push(Object.assign(x, { pid })); added++; });
+    got.supps.forEach((x) => { const pid = pidFor(x.person); if (st.supps.some((y) => y.pid === pid && y.t === x.t && y.iu === x.iu)) return; delete x.person; st.supps.push(Object.assign(x, { pid })); added++; });
+    save(); return 'Imported ' + added + ' new ' + (added === 1 ? 'entry' : 'entries') + '.' + (got.skipped ? ' Skipped ' + got.skipped + ' rows that could not be read.' : '');
+  }
+  function healthCard() {
+    const h = st.health;
+    return `<div class="card"><div class="row"><div class="lab">Apple Health</div><button class="pill${h.on ? ' on' : ''}" id="healthon" aria-pressed="${h.on}" style="min-height:36px">${h.on ? 'Buttons on' : 'Buttons off'}</button></div>
+      <div class="sm" style="margin-top:8px">A web app cannot write to Health by itself. Make this shortcut once on your iPhone, then use the Send to Apple Health buttons in the Log.</div>
+      <ol class="sm" style="margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px"><li>Open the Shortcuts app and tap + to make a new shortcut.</li><li>Name it exactly: <strong style="color:var(--text)">${esc(h.name)}</strong></li>
+        <li>Add the action <strong style="color:var(--text)">Log Health Sample</strong>.</li><li>Set Type to <strong style="color:var(--text)">Vitamin D</strong>, Value to <strong style="color:var(--text)">Shortcut Input</strong>, and the unit to <strong style="color:var(--text)">mcg</strong>.</li><li>Tap Done. The first time it runs, allow it to write to Health.</li></ol>
+      <label class="sm" for="hname" style="display:block;margin-top:10px">Shortcut name</label><input class="in" id="hname" maxlength="40" value="${esc(h.name)}">
+      <div class="xs" style="margin-top:8px">Daymoon sends micrograms (IU divided by 40). Health files it under Dietary Vitamin D at the time you tap, which is where sun estimates and supplements both land. Daymoon cannot read Health or confirm that the entry was saved, so check the first one in the Health app.</div></div>`;
+  }
   function predictSession(now) {
     const out = [], lc = liveCalc(now); if (!st.live) return out;
     const p = params(lc.p, st.live); let burn = lc.burn, warned = burn >= D.WARN, stopped = burn >= D.STOP;
@@ -407,6 +465,7 @@
           <div class="xs">If unsure between two, pick the lower one. Until a type is set, Daymoon assumes type II so the burn guard warns early.</div>
           <div style="display:flex;gap:8px"><button class="ghost" type="submit" style="flex:1">Save</button>${st.profiles.length > 1 && st.profiles.some((p) => p.id === ed.id) ? '<button class="pill" type="button" id="delprof">Remove</button>' : ''}<button class="pill" type="button" id="cancelprof">Cancel</button></div></form>` : ''}</div>
       ${remindersCard()}
+      ${healthCard()}
       <div class="card"><div class="lab" style="margin-bottom:8px">Add a place by ZIP code</div>
         <form id="zipform" style="display:flex;flex-direction:column;gap:8px"><label class="sm" for="zip">US ZIP code</label><input class="in" id="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required>
         <label class="sm" for="zname">Name for this place (optional)</label><input class="in" id="zname" maxlength="30" placeholder="For example, Mom and Dad">
@@ -432,12 +491,12 @@
   }
 
   // ---------- shell ----------
-  const ICONS = { session: 'M12 7a7 7 0 100 14 7 7 0 000-14zM12 10v4l2.5 2M9 3h6', today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' };
+  const ICONS = { log: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01', session: 'M12 7a7 7 0 100 14 7 7 0 000-14zM12 10v4l2.5 2M9 3h6', today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' };
   function render() {
     const now = new Date(), keepFocus = document.activeElement && document.activeElement.id, vals = {};
-    ['zip', 'zname', 'pname', 'page', 'pgoal', 'purl'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
-    const sy = window.scrollY; $('view').innerHTML = tab === 'today' ? today(now) : tab === 'session' ? session(now) : tab === 'moon' ? moon(now) : settings();
-    $('tabs').innerHTML = '<div class="in">' + [['today', 'Today'], ['session', 'Session'], ['moon', 'Moon'], ['settings', 'Settings']].map(([id, name]) =>
+    ['zip', 'zname', 'pname', 'page', 'pgoal', 'purl', 'siu', 'snote', 'hname'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
+    const sy = window.scrollY; $('view').innerHTML = tab === 'today' ? today(now) : tab === 'session' ? session(now) : tab === 'moon' ? moon(now) : tab === 'log' ? logTab(now) : settings();
+    $('tabs').innerHTML = '<div class="in">' + [['today', 'Today'], ['session', 'Session'], ['moon', 'Moon'], ['log', 'Log'], ['settings', 'Settings']].map(([id, name]) =>
       `<button class="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${name}</button>`).join('') + '</div>';
     Object.keys(vals).forEach((id) => { if ($(id)) $(id).value = vals[id]; });
     if (keepFocus && $(keepFocus)) $(keepFocus).focus();
@@ -445,7 +504,12 @@
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; editing = null; render(); window.scrollTo(0, 0); }
+    if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; lmsg = ''; editing = null; render(); window.scrollTo(0, 0); }
+    else if (b.dataset.health) { sendHealth(b.dataset.health); render(); }
+    else if (b.dataset.siu) { $('siu').value = b.dataset.siu; }
+    else if (b.dataset.delsupp) { st.supps = st.supps.filter((x) => String(x.t) !== b.dataset.delsupp); save(); render(); }
+    else if (b.id === 'healthon') { st.health.name = $('hname').value.trim() || 'Daymoon to Health'; st.health.on = !st.health.on; save(); render(); }
+    else if (b.id === 'csvout') { exportCsv(); render(); }
     else if (b.id === 'pushon' || b.id === 'pushtest' || b.id === 'pushoff') {
       st.push.url = $('purl').value.trim(); save(); pmsg = 'Working…'; render();
       const job = b.id === 'pushon' ? enablePush().then((n) => 'Notifications are on. ' + n + ' alerts scheduled.') : b.id === 'pushtest' ? api('/test', { d: st.push.id }).then((r) => (r.status >= 200 && r.status < 300 ? 'Test sent. It should arrive within a few seconds.' : 'The push service could not deliver the test (status ' + r.status + ').')) : disablePush().then(() => 'Notifications are off.');
@@ -461,7 +525,7 @@
     else if (b.id === 'addprof') { editing = { id: 'p' + Date.now(), name: '', age: null, type: null, goal: 600 }; render(); }
     else if (b.dataset.type) { editing.name = $('pname').value; editing.type = editing.type === +b.dataset.type ? null : +b.dataset.type; render(); }
     else if (b.id === 'cancelprof') { editing = null; render(); }
-    else if (b.id === 'delprof') { st.profiles = st.profiles.filter((p) => p.id !== editing.id); st.sessions = st.sessions.filter((s) => s.pid !== editing.id); if (st.activeId === editing.id) st.activeId = st.profiles[0].id; editing = null; save(); render(); }
+    else if (b.id === 'delprof') { st.profiles = st.profiles.filter((p) => p.id !== editing.id); st.sessions = st.sessions.filter((s) => s.pid !== editing.id); st.supps = st.supps.filter((s) => s.pid !== editing.id); if (st.activeId === editing.id) st.activeId = st.profiles[0].id; editing = null; save(); render(); }
     else if (b.dataset.cal) { calOffset += +b.dataset.cal; render(); }
     else if (b.dataset.day) { dayOff = b.dataset.day === '0' ? 0 : Math.max(-3660, Math.min(3660, dayOff + +b.dataset.day)); render(); }
     else if (b.dataset.calday) { const v = +b.dataset.calday; calSel = !v || calSel === v ? null : v; render(); if (calSel && $('caldetail')) $('caldetail').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
@@ -486,12 +550,22 @@
       if (i >= 0) st.profiles[i] = p; else { st.profiles.push(p); st.activeId = p.id; }
       editing = null; save(); return render();
     }
+    if (e.target.id === 'suppform') {
+      e.preventDefault(); const iu = parseInt($('siu').value, 10); if (!(iu >= 1 && iu <= 100000)) return;
+      st.supps.push({ t: Date.now(), pid: prof().id, iu, note: $('snote').value.trim().slice(0, 40) }); $('siu').value = ''; $('snote').value = ''; lmsg = ''; save(); return render();
+    }
     if (e.target.id !== 'zipform') return; e.preventDefault();
     const zip = $('zip').value.trim(), name = $('zname').value.trim();
     if (!/^[0-9]{5}$/.test(zip)) { msg = 'Enter a five-digit ZIP code.'; return render(); }
     $('zip').value = ''; $('zname').value = ''; addZip(zip, name);
   });
-  setInterval(() => { if (tab !== 'settings' && !(tab === 'session' && st.live)) render(); }, 60000);
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'hname') { st.health.name = e.target.value.trim() || 'Daymoon to Health'; save(); }
+    if (e.target.id !== 'csvin' || !e.target.files[0]) return;
+    const f = e.target.files[0]; if (f.size > 5e6) { lmsg = 'That file is too large to be a Daymoon export.'; return render(); }
+    f.text().then((t) => { lmsg = importCsv(t); render(); }).catch((err) => { lmsg = (err && err.message) || 'Could not read that file.'; render(); });
+  });
+  setInterval(() => { if (tab !== 'settings' && tab !== 'log' && !(tab === 'session' && st.live)) render(); }, 60000);
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchUv(false); render(); if (st.push.on && Date.now() - st.push.last > 6 * 3600000) queueSync(); } });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => { if (st.push.on && Date.now() - st.push.last > 6 * 3600000) queueSync(); }).catch(() => {});
