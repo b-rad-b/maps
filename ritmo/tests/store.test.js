@@ -99,4 +99,13 @@ ok('Apple Health hand-off: one number per session, never HRV, nothing for sample
   assert.strictEqual(S.healthSend(S.normalize('maf', { date: iso(2026, 12, 22), dur: 20 })), null);
   assert.strictEqual(S.healthSend(S.sample(new Date(2026, 11, 25))[0]), null);
 });
+ok('Mindful Minutes: stored length stays within 30 seconds of the session', () => {
+  // Health stores start = (tap time - sent minutes) with seconds dropped, end = tap time.
+  for (const mins of [1, 10, 20]) for (let sec = 0; sec < 60; sec++) {
+    const stored = S.mindfulMinutes(mins, sec) * 60 + sec;
+    assert.ok(Math.abs(stored - mins * 60) <= 30, mins + ' min at :' + sec + ' stored ' + stored + ' s');
+  }
+  assert.strictEqual(S.mindfulMinutes(1, 58), 0); // the real case: tapped at 10:46:58, a 1 minute test stored as 118 s before this rule
+  assert.strictEqual(S.mindfulMinutes(10, 29), 10);
+});
 console.log(n + ' tests passed');
