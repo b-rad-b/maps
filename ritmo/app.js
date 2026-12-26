@@ -7,7 +7,7 @@
 
   let st = { people: [{ name: 'Brad', sessions: [] }], cur: 0, age: 39, adj: -5, max: '', sync: {}, health: { on: false }, sent: {} };
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && Array.isArray(v.people) && v.people.length) st = Object.assign(st, v); } catch (e) { /* first run or unreadable: start clean */ }
-  st.sync = Object.assign({ url: '', code: '', since: 0, last: 0 }, st.sync);
+  st.sync = Object.assign({ url: '', code: '', since: 0, last: 0, names: [] }, st.sync);
   st.health = Object.assign({ on: false }, st.health); st.sent = st.sent || {};
   st.cur = Math.min(st.people.length - 1, Math.max(0, st.cur | 0));
   const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '', syncing: false, syncMsg: '' };
@@ -192,7 +192,7 @@
   }
 
   /* Where a synced profile lands: the person with the same name, else the only person here when the channel
-     also holds just one profile (so "Me" on the computer can fill "Brad" on the phone), else a new person. */
+     also holds just one profile name (two computers can each upload the same profile) (so "Me" on the computer can fill "Brad" on the phone), else a new person. */
   function landing(name, onlyOne) {
     const hit = st.people.find((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
     if (hit) return hit;
@@ -204,8 +204,10 @@
     ui.syncing = true; ui.syncMsg = ''; if (manual) render();
     try {
       const got = await L.pull(y.url, y.code, manual ? 0 : y.since); let added = 0;
-      got.items.forEach((it) => {
-        const b = S.fromBackup(it.payload), p = landing(b.profile, got.found === 1);
+      const backs = got.items.map((it) => S.fromBackup(it.payload));
+      backs.forEach((b) => { const n = b.profile.trim().toLowerCase(); if (!y.names.includes(n)) y.names.push(n); });
+      backs.forEach((b) => {
+        const p = landing(b.profile, y.names.length === 1);
         p.sessions = p.sessions.filter((s) => !s.sample);
         const r = S.merge(p.sessions, b.sessions); p.sessions = r.sessions; added += r.added;
       });
@@ -266,8 +268,8 @@
     const t = e.target;
     if (t.id === 'file') { if (t.files[0]) importFile(t.files[0]); return; }
     if (t.id === 'who') st.cur = +t.value;
-    else if (t.id === 'code') { st.sync.code = L.clean(t.value) || t.value.trim().slice(0, 40); st.sync.since = 0; ui.syncMsg = t.value.trim() && !L.clean(t.value) ? 'That code is not valid yet. It should be 16 letters and numbers.' : ''; save(); render(); if (L.clean(t.value)) syncNow(true); return; }
-    else if (t.id === 'surl') { const v = t.value.trim(); st.sync.url = /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(v) ? v : ''; st.sync.since = 0; ui.syncMsg = v && !st.sync.url ? 'The address must look like https://name.workers.dev' : ''; save(); render(); if (st.sync.url) syncNow(true); return; }
+    else if (t.id === 'code') { st.sync.code = L.clean(t.value) || t.value.trim().slice(0, 40); st.sync.since = 0; st.sync.names = []; ui.syncMsg = t.value.trim() && !L.clean(t.value) ? 'That code is not valid yet. It should be 16 letters and numbers.' : ''; save(); render(); if (L.clean(t.value)) syncNow(true); return; }
+    else if (t.id === 'surl') { const v = t.value.trim(); st.sync.url = /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(v) ? v : ''; st.sync.since = 0; st.sync.names = []; ui.syncMsg = v && !st.sync.url ? 'The address must look like https://name.workers.dev' : ''; save(); render(); if (st.sync.url) syncNow(true); return; }
     else if (t.id === 'rename') me().name = t.value.trim().slice(0, 40) || me().name;
     else if (t.id === 'age') st.age = Math.min(90, Math.max(14, Math.round(+t.value) || 39));
     else if (t.id === 'adj') st.adj = +t.value;

@@ -6,7 +6,7 @@ A small Cloudflare Worker that carries session history from the live session pag
 
 The live session page encrypts one profile's history in the browser and uploads the result. The phone downloads it and decrypts it. Both sides derive the key from a 16 character sync code that the user types once on each device.
 
-- The service stores ciphertext only: up to 8 blobs per sync code (one per profile), each up to 1.5 MB.
+- The service stores ciphertext only: up to 8 blobs per sync code (one per profile on each computer that uploads), each up to 1.5 MB. Two computers recording the same profile keep separate blobs, and the phone merges them.
 - It never receives the sync code or the key. It is addressed by a hash of the code, so it cannot tell whose data it is, and it cannot read heart data, names or dates. It does see blob sizes, upload times and the caller's IP address, as any web server does.
 - Anyone who has the sync code can read the history, so treat the code like a password. Creating a new code on the computer starts a fresh, empty channel.
 
