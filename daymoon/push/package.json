@@ -1,0 +1,1 @@
+{ "name": "daymoon-push", "private": true, "type": "module", "scripts": { "deploy": "wrangler deploy", "test": "node test/webpush.test.mjs" }, "devDependencies": { "wrangler": "^4" } }
