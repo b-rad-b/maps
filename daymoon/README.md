@@ -3,8 +3,8 @@
 Personal sun and moon app: vitamin D window, a daily light plan, moon phases, dark-sky hours and eclipses.
 Unlisted (noindex, not linked from the site hub). Live at `/daymoon/`.
 
-Status: pieces 1 to 3 of 6 (sky math, ZIP lookup, Today and Moon screens, profiles, sun session timer, vitamin D
-estimate and burn guard). The full log with supplements, offline install and reminders are not built yet.
+Status: sky math, ZIP lookup, Today and Moon screens, profiles, sun session timer, vitamin D estimate, burn guard,
+offline Home Screen install and lock screen reminders. The full log with supplements and CSV export is not built yet.
 
 ## Files
 
@@ -13,6 +13,8 @@ estimate and burn guard). The full log with supplements, offline install and rem
 | `sky.js` | Sun and moon math used by the app and the tests |
 | `dose.js` | Vitamin D estimate and burn guard; the formula and every assumption are in its header comment |
 | `app.js`, `app.css`, `index.html` | The app |
+| `sw.js`, `manifest.webmanifest`, `icon-*.png` | Offline cache, Home Screen install, notification display. Bump `VERSION` in `sw.js` with each release |
+| `push/` | Cloudflare Worker that delivers reminders; setup steps in `push/README.md` |
 | `vendor/astronomy.browser.min.js` | Astronomy Engine 2.1.19 by Don Cross, MIT license |
 | `data/zcta.txt` | ZIP, latitude, longitude (one per line) |
 | `tests/make_reference.py` | Builds `tests/reference.json` with PyEphem |
@@ -48,6 +50,9 @@ estimate and burn guard). The full log with supplements, offline install and rem
 - Burn guard: share of one MED received today, warning at 50% and stop at 75%. Credit stops at the stop line.
   Alerts sound only while the app is open. Sessions are computed from clock time, so a locked phone does not lose time.
 - Sessions, profiles and places are stored only in this browser (localStorage).
+- Reminders: the app computes alert times for the next 14 days and sends only the alert text and times to the push
+  service. Session warn and stop alerts are forecast predictions. After an update the app shows the new version on
+  its second open, because the cached copy is served first.
 - Guidance only, not medical advice.
 
 ## QA

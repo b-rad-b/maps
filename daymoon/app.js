@@ -8,10 +8,11 @@
   const deviceTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
   // ---------- state ----------
-  let st = { loc: VAIL, saved: [VAIL], uv: null, profiles: [{ id: 'p1', name: 'Brad', age: null, type: null, goal: 600 }], activeId: 'p1', sessions: [], live: null, preset: 1, sunscreen: false };
+  let st = { loc: VAIL, saved: [VAIL], uv: null, profiles: [{ id: 'p1', name: 'Brad', age: null, type: null, goal: 600 }], activeId: 'p1', sessions: [], live: null, preset: 1, sunscreen: false,
+    push: { url: '', id: '', on: false, last: 0, opts: { session: true, uv: true, moon: true, sunrise: false, dim: false } } };
   try { const raw = JSON.parse(localStorage.getItem(KEY)); if (raw && raw.loc) st = Object.assign(st, raw); } catch (e) { /* first run */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } };
-  let tab = 'today', calOffset = 0, msg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
+  let tab = 'today', calOffset = 0, msg = '', pmsg = '', cache = {}, editing = null, lastSaved = null, alerted = 0, audio = null, wake = null;
   const prof = () => st.profiles.find((p) => p.id === st.activeId) || st.profiles[0];
   const typeLabel = (p) => (p.type ? 'Type ' + D.TYPES[p.type - 1][0] : 'Type II assumed');
   const isToday = (ms) => new Date(ms).toDateString() === new Date().toDateString();
@@ -75,7 +76,7 @@
       st.uv = { key: '', at: Date.now(), t: j.hourly.time, v: j.hourly.uv_index };
       if (j.timezone && j.timezone !== st.loc.tz) { st.loc.tz = j.timezone; st.loc.tzGuess = false; cache = {}; }
       if (typeof j.elevation === 'number') st.loc.elev = j.elevation;
-      st.uv.key = locKey(); syncSaved(); save(); render();
+      st.uv.key = locKey(); syncSaved(); save(); render(); if (st.live) queueSync();
     }).catch(() => { /* offline or rate limited: the clear-sky estimate is used and labeled */ });
   }
   function syncSaved() { const i = st.saved.findIndex((p) => p.label === st.loc.label); if (i >= 0) st.saved[i] = st.loc; }
@@ -224,12 +225,12 @@
     alerted = lc.burn >= D.STOP ? 2 : lc.burn >= D.WARN ? 1 : 0;
     try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { audio = null; }
     if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => (wake = w)).catch(() => {});
-    save();
+    save(); queueSync();
   }
   function stopSession() {
     const now = new Date(), lc = liveCalc(now);
     if (lc.run && lc.run.minutes >= 0.5) { const s = { start: st.live.start, end: now.getTime(), pid: st.live.pid, preset: st.live.preset, sunscreen: st.live.sunscreen, minutes: lc.run.minutes, iu: lc.run.iu, burn: lc.run.burn - lc.base.burn, sed: lc.run.sed, place: st.loc.label }; st.sessions.push(s); lastSaved = s; }
-    st.live = null; if (wake) { wake.release().catch(() => {}); wake = null; } save();
+    st.live = null; if (wake) { wake.release().catch(() => {}); wake = null; } save(); queueSync();
   }
   // A preset or sunscreen change mid-session closes the running segment and starts a new one, so each segment has one setting.
   function changeLive(change) { const was = !!st.live; if (was) stopSession(); change(); if (was) { startSession(); lastSaved = null; } save(); }
@@ -237,6 +238,75 @@
     if (!st.live) return; const lc = liveCalc(new Date()), level = lc.burn >= D.STOP ? 2 : lc.burn >= D.WARN ? 1 : 0;
     if (level > alerted) { alerted = level; beep(level === 2 ? 3 : 1); }
     if (tab === 'session' && $('livebox')) $('livebox').innerHTML = session(new Date(), true);
+  }
+
+  // ---------- Reminders (lock screen notifications through the push service in push/) ----------
+  const pushOk = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const pushUrl = () => st.push.url.replace(/\/+$/, '');
+  const api = (path, body) => fetch(pushUrl() + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined).then((r) => r.json().then((j) => (r.ok ? j : Promise.reject(new Error(j.error || r.status)))));
+  const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  // When the running session will cross the warn and stop lines, from the forecast
+  function predictSession(now) {
+    const out = [], lc = liveCalc(now); if (!st.live) return out;
+    const p = params(lc.p, st.live); let burn = lc.burn, warned = burn >= D.WARN, stopped = burn >= D.STOP;
+    for (let m = 1; m <= 480 && !stopped; m++) {
+      const t = new Date(now.getTime() + m * 60000); burn += D.burnPerMin(uvAt(t).uvi, p);
+      if (!warned && burn >= D.WARN) { warned = true; out.push({ t: t.getTime(), tag: 'warn', title: 'Daymoon: halfway to your limit', body: 'You have had about half of a burn dose today. Plan to cover up soon.' }); }
+      if (burn >= D.STOP) { stopped = true; out.push({ t: t.getTime(), tag: 'stop', title: 'Daymoon: time to cover up', body: 'You have reached today\u2019s stop line. Cover up or head inside.' }); }
+    }
+    return out;
+  }
+  function buildItems(now) {
+    const o = st.push.opts, L = st.loc, items = o.session ? predictSession(now) : [];
+    for (let i = 0; i < 14; i++) {
+      const sd = S.sunDay(new Date(now.getTime() + i * DAY), L.lat, L.lon, L.tz);
+      if (o.uv && sd.up30) items.push({ t: sd.up30.getTime() - 900000, tag: 'uv', title: 'Vitamin D window opens in 15 minutes', body: span(sd.up30, sd.down30) + ' today in ' + L.label + '.' });
+      if (o.sunrise && sd.sunrise) items.push({ t: sd.sunrise.getTime(), tag: 'sunrise', title: 'Sunrise light', body: 'The sun is up. Five to ten minutes outside helps set your body clock.' });
+      if (o.dim && sd.sunset) items.push({ t: sd.sunset.getTime(), tag: 'dim', title: 'Sunset: dim the lights', body: 'Lower the lights and cut blue light from here to bedtime.' });
+    }
+    if (o.moon) for (const q of S.nextPhases(now, 4)) if (q.quarter === 2) {
+      const p = S.localParts(new Date(q.date.getTime() - 12 * 3600000), L.tz); // the night nearest the moment of full moon
+      items.push({ t: S.localTime(p.y, p.m, p.d, 17, L.tz).getTime(), tag: 'moon', title: 'Full moon tonight', body: S.fullMoonName(q.date, L.tz) + ', fullest at ' + time(q.date) + ' ' + fmt(q.date, { weekday: 'short' }) + '.' });
+    }
+    return items.filter((x) => x.t > now.getTime()).sort((a, b) => a.t - b.t);
+  }
+  let syncTimer = null;
+  function queueSync() { if (!st.push.on) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncPush().catch(() => {}), 600); }
+  async function syncPush() {
+    const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+    if (!sub) { st.push.on = false; save(); throw new Error('This device is no longer subscribed. Turn notifications on again.'); }
+    const r = await api('/sync', { d: st.push.id, sub: sub.toJSON(), items: buildItems(new Date()) });
+    st.push.last = Date.now(); save(); return r.scheduled;
+  }
+  async function enablePush() {
+    if (!pushOk) throw new Error(isIos && !installed ? 'On iPhone, add Daymoon to your Home Screen first (Share, then Add to Home Screen) and open it from there.' : 'This browser does not support notifications.');
+    if (!/^https:\/\/[^ ]+$/.test(pushUrl()) && !/^http:\/\/localhost/.test(pushUrl())) throw new Error('Paste the push service address first. It starts with https://');
+    if ((await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked for Daymoon. Allow them in the phone\u2019s Settings, then try again.');
+    if (!st.push.id) st.push.id = crypto.randomUUID();
+    const key = (await api('/key?d=' + st.push.id)).key, reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey || []))) !== btoa(String.fromCharCode(...keyBytes(key)))) { await sub.unsubscribe(); sub = null; }
+    if (!sub) await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+    st.push.on = true; save(); return syncPush();
+  }
+  async function disablePush() {
+    try { await api('/clear', { d: st.push.id }); } catch (e) { /* service unreachable: still unsubscribe locally */ }
+    try { const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) { /* nothing to undo */ }
+    st.push.on = false; save();
+  }
+  function remindersCard() {
+    const P = st.push, names = { session: 'Session warn and stop alerts', uv: 'Vitamin D window opens in 15 min', moon: 'Full moon tonight', sunrise: 'Sunrise light', dim: 'Dim the lights at sunset' };
+    const toggles = Object.keys(names).map((k) => `<button class="pill${P.opts[k] ? ' on' : ''}" data-opt="${k}" aria-pressed="${P.opts[k]}" style="width:100%;text-align:left">${names[k]}: <strong>${P.opts[k] ? 'on' : 'off'}</strong></button>`).join('');
+    const hint = isIos && !installed ? 'On iPhone, notifications need Daymoon on your Home Screen: tap Share, then Add to Home Screen, and open it from there.' : !pushOk ? 'This browser does not support notifications.' : '';
+    return `<div class="card"><div class="row"><div class="lab">Reminders</div><div class="xs">${P.on ? 'On' + (P.last ? ', synced ' + fmt(new Date(P.last), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') : 'Off'}</div></div>
+      ${hint ? `<div class="sm" style="margin-top:8px">${hint}</div>` : ''}
+      <label class="sm" for="purl" style="display:block;margin:8px 0 4px">Push service address</label><input class="in" id="purl" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="https://daymoon-push.your-name.workers.dev" value="${esc(P.url)}">
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="ghost" id="pushon" style="flex:1">${P.on ? 'Sync now' : 'Turn on notifications'}</button>${P.on ? '<button class="pill" id="pushtest">Send a test</button><button class="pill" id="pushoff">Turn off</button>' : ''}</div>
+      <div class="sm" id="pmsg" role="status" style="margin-top:8px">${esc(pmsg)}</div>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${toggles}</div>
+      <div class="xs" style="margin-top:8px">Alerts arrive on the lock screen even when Daymoon is closed. The schedule covers the next 14 days and refreshes each time you open the app. Session alerts are predictions from the UV forecast, so they can be a few minutes early or late. The push service stores only the alert text and times.</div></div>`;
   }
 
   // ---------- Settings ----------
@@ -256,6 +326,7 @@
           ${D.TYPES.map((t, i) => `<button type="button" class="pill${ed.type === i + 1 ? ' on' : ''}" data-type="${i + 1}" aria-pressed="${ed.type === i + 1}" style="text-align:left;padding:8px 12px"><strong>Type ${t[0]}</strong> · ${t[1]}<span class="xs" style="display:block">${t[2]}</span></button>`).join('')}
           <div class="xs">If unsure between two, pick the lower one. Until a type is set, Daymoon assumes type II so the burn guard warns early.</div>
           <div style="display:flex;gap:8px"><button class="ghost" type="submit" style="flex:1">Save</button>${st.profiles.length > 1 && st.profiles.some((p) => p.id === ed.id) ? '<button class="pill" type="button" id="delprof">Remove</button>' : ''}<button class="pill" type="button" id="cancelprof">Cancel</button></div></form>` : ''}</div>
+      ${remindersCard()}
       <div class="card"><div class="lab" style="margin-bottom:8px">Add a place by ZIP code</div>
         <form id="zipform" style="display:flex;flex-direction:column;gap:8px"><label class="sm" for="zip">US ZIP code</label><input class="in" id="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="postal-code" required>
         <label class="sm" for="zname">Name for this place (optional)</label><input class="in" id="zname" maxlength="30" placeholder="For example, Mom and Dad">
@@ -266,7 +337,7 @@
         <div class="xs" style="margin-top:10px">Now using ${esc(L.label)}: ${Math.abs(L.lat).toFixed(4)}° ${L.lat >= 0 ? 'N' : 'S'}, ${Math.abs(L.lon).toFixed(4)}° ${L.lon >= 0 ? 'E' : 'W'} (WGS84), time zone ${esc(L.tz)}${L.tzGuess ? ' (estimated from the map, confirmed when the app is online)' : ''}.</div></div>
       <div class="card"><div class="lab" style="margin-bottom:8px">Sources and limits</div><div class="sm">Sun and moon positions: Astronomy Engine, checked against PyEphem to within one minute. ZIP codes: US Census Bureau 2024 ZCTA gazetteer, using each ZIP area's interior point. UV index: Open-Meteo forecast when online, otherwise a clear-sky formula (Madronich 2007) that ignores cloud. Rise and set times assume a flat horizon. Light plan rows carry their own evidence labels.</div><div class="sm" style="margin-top:8px">Vitamin D estimate: Holick\u2019s rule (a quarter of a burn dose on a quarter of the body is about 1,000 IU), scaled by UV dose, skin exposed, skin type, age and sun height. It leans low on purpose. The low-sun correction is Daymoon\u2019s own approximation. Burn doses by skin type are typical values and people vary. Only a 25(OH)D blood test shows vitamin D status. Guidance only, not medical advice.</div></div>`;
   }
-  function usePlace(p) { st.loc = p; if (!st.saved.some((q) => q.label === p.label)) st.saved.push(p); cache = {}; save(); fetchUv(true); }
+  function usePlace(p) { st.loc = p; if (!st.saved.some((q) => q.label === p.label)) st.saved.push(p); cache = {}; save(); fetchUv(true); queueSync(); }
   let zips = null;
   function addZip(zip, name) {
     msg = 'Looking up ' + zip + '…'; render();
@@ -284,7 +355,7 @@
   const ICONS = { session: 'M12 7a7 7 0 100 14 7 7 0 000-14zM12 10v4l2.5 2M9 3h6', today: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4' };
   function render() {
     const now = new Date(), keepFocus = document.activeElement && document.activeElement.id, vals = {};
-    ['zip', 'zname', 'pname', 'page', 'pgoal'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
+    ['zip', 'zname', 'pname', 'page', 'pgoal', 'purl'].forEach((id) => { if ($(id)) vals[id] = $(id).value; });
     const sy = window.scrollY; $('view').innerHTML = tab === 'today' ? today(now) : tab === 'session' ? session(now) : tab === 'moon' ? moon(now) : settings();
     $('tabs').innerHTML = '<div class="in">' + [['today', 'Today'], ['session', 'Session'], ['moon', 'Moon'], ['settings', 'Settings']].map(([id, name]) =>
       `<button class="tab" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[id]}"/></svg>${name}</button>`).join('') + '</div>';
@@ -295,6 +366,12 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.tab) { tab = b.dataset.tab; msg = ''; editing = null; render(); window.scrollTo(0, 0); }
+    else if (b.id === 'pushon' || b.id === 'pushtest' || b.id === 'pushoff') {
+      st.push.url = $('purl').value.trim(); save(); pmsg = 'Working…'; render();
+      const job = b.id === 'pushon' ? enablePush().then((n) => 'Notifications are on. ' + n + ' alerts scheduled.') : b.id === 'pushtest' ? api('/test', { d: st.push.id }).then((r) => (r.status >= 200 && r.status < 300 ? 'Test sent. It should arrive within a few seconds.' : 'The push service could not deliver the test (status ' + r.status + ').')) : disablePush().then(() => 'Notifications are off.');
+      job.then((m) => { pmsg = m; render(); }).catch((e) => { pmsg = e && e.message === 'Failed to fetch' ? 'Could not reach the push service. Check the address and your connection.' : (e && e.message) || 'Something went wrong.'; render(); });
+    }
+    else if (b.dataset.opt) { st.push.opts[b.dataset.opt] = !st.push.opts[b.dataset.opt]; save(); queueSync(); render(); }
     else if (b.id === 'run') { if (st.live) stopSession(); else startSession(); render(); }
     else if (b.dataset.preset) { changeLive(() => { st.preset = +b.dataset.preset; }); render(); }
     else if (b.id === 'sunscreen') { changeLive(() => { st.sunscreen = !st.sunscreen; }); render(); }
@@ -333,6 +410,7 @@
   });
   setInterval(() => { if (tab !== 'settings' && !(tab === 'session' && st.live)) render(); }, 60000);
   setInterval(tick, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchUv(false); render(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { fetchUv(false); render(); if (st.push.on && Date.now() - st.push.last > 6 * 3600000) queueSync(); } });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => { if (st.push.on && Date.now() - st.push.last > 6 * 3600000) queueSync(); }).catch(() => {});
   render(); fetchUv(false);
 })();
