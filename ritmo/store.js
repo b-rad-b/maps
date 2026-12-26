@@ -147,5 +147,10 @@
     return { shortcut: h.shortcut, value, unit: h.unit, what: h.what, url: 'shortcuts://run-shortcut?name=' + encodeURIComponent(h.shortcut) + '&input=text&text=' + value };
   }
 
-  return { HEALTH, healthSend, KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
+  /* Health stores a Mindful Minutes entry from the start time with its seconds dropped to the time of the tap, so an
+     entry runs long by the clock seconds at the tap (0 to 59). Sending one minute less when the tap falls in the
+     second half of a minute keeps the stored length within 30 seconds of the session. Seen on a real iPhone, 2026-12-25. */
+  function mindfulMinutes(minutes, clockSeconds) { return Math.max(0, minutes - (clockSeconds >= 30 ? 1 : 0)); }
+
+  return { HEALTH, healthSend, mindfulMinutes, KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
 });
