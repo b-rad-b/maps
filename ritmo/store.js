@@ -131,5 +131,21 @@
     return sort(out.filter(Boolean).map((s) => Object.assign(s, { sample: true })));
   }
 
-  return { KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
+  /* What one session becomes in Apple Health. A web app cannot write to Health, so the app opens a shortcut the
+     person made once and hands it a single number. HRV is never sent: Health's HRV field is SDNN and this app
+     measures RMSSD, so sending it would mix two different measures in one Health chart. */
+  const HEALTH = {
+    maf: { shortcut: 'Ritmo Walk', what: 'a Walking workout', unit: 'min' },
+    x4: { shortcut: 'Ritmo Intervals', what: 'a High Intensity Interval Training workout', unit: 'min' },
+    coh: { shortcut: 'Ritmo Mindful', what: 'Mindful Minutes', unit: 'min' },
+    morn: { shortcut: 'Ritmo Resting HR', what: 'Resting Heart Rate', unit: 'bpm' }
+  };
+  function healthSend(s) {
+    const h = HEALTH[s.type]; if (!h || s.sample) return null;
+    const value = s.type === 'morn' ? (s.noisy || s.avgHr == null ? 0 : Math.round(s.avgHr)) : Math.round((s.dur || 0) / 60);
+    if (!(value >= 1) || (s.type === 'morn' && (value < 30 || value > 120))) return null;
+    return { shortcut: h.shortcut, value, unit: h.unit, what: h.what, url: 'shortcuts://run-shortcut?name=' + encodeURIComponent(h.shortcut) + '&input=text&text=' + value };
+  }
+
+  return { HEALTH, healthSend, KEYS, TYPES, COLS, DAY, normalize, fromBackup, merge, weekStart, weekMinutes, baseline, verdict, readiness, trend, zones, toCsv, sample };
 });

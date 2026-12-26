@@ -87,4 +87,16 @@ ok('sample data covers all four types and is marked as sample', () => {
   assert.ok(s.every((x) => x.sample) && new Set(s.map((x) => x.id)).size === s.length);
   assert.ok(S.readiness(s, new Date(2026, 11, 25, 21)).today);
 });
+ok('Apple Health hand-off: one number per session, never HRV, nothing for sample or unusable data', () => {
+  const maf = S.healthSend(S.normalize('maf', { date: iso(2026, 12, 22), dur: 1790 }));
+  assert.deepStrictEqual([maf.shortcut, maf.value, maf.url], ['Ritmo Walk', 30, 'shortcuts://run-shortcut?name=Ritmo%20Walk&input=text&text=30']);
+  assert.deepStrictEqual([S.healthSend(S.normalize('x4', { date: iso(2026, 12, 22), dur: 1680 })).shortcut, S.healthSend(S.normalize('coh', { date: iso(2026, 12, 22), dur: 600 })).value], ['Ritmo Intervals', 10]);
+  const m = S.healthSend(S.normalize('morn', { date: iso(2026, 12, 22, 4), rmssd: 51.7, hr: 54.4 }));
+  assert.deepStrictEqual([m.shortcut, m.value, m.unit], ['Ritmo Resting HR', 54, 'bpm']); // heart rate, not the 51.7 ms HRV
+  assert.strictEqual(S.healthSend(S.normalize('morn', { date: iso(2026, 12, 22, 4), rmssd: 50, hr: 54, v: 'noisy' })), null);
+  assert.strictEqual(S.healthSend(S.normalize('morn', { date: iso(2026, 12, 22, 4), rmssd: 50 })), null);
+  assert.strictEqual(S.healthSend(S.normalize('morn', { date: iso(2026, 12, 22, 4), rmssd: 50, hr: 180 })), null);
+  assert.strictEqual(S.healthSend(S.normalize('maf', { date: iso(2026, 12, 22), dur: 20 })), null);
+  assert.strictEqual(S.healthSend(S.sample(new Date(2026, 11, 25))[0]), null);
+});
 console.log(n + ' tests passed');
