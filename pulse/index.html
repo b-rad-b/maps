@@ -450,6 +450,13 @@ summary{cursor:pointer;font-weight:600}
       <p class="note">Your history lives only in this browser on this computer. Download a backup now and then, and use Restore to move it to another computer.</p>
       <div class="bar" style="margin:0"><button id="tBackup">Download backup</button><button id="tRestoreBtn">Restore from backup</button><input type="file" id="tRestore" accept="application/json,.json" hidden><span class="note" id="tMsg"></span></div>
     </section>
+    <section class="card row2">
+      <h2>Phone sync (Ritmo)</h2>
+      <p class="note">Sends this history to the Ritmo app on your phone after every session. It is encrypted in this browser with the sync code before it leaves, so the sync service stores only scrambled data and never sees the code. Paste the sync service address below, create a code, then enter the same address and code in Ritmo under Settings, Sync from the computer.</p>
+      <div class="bar" style="margin:0 0 8px"><label>Sync code <input id="sCode" type="text" size="22" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" style="font-family:ui-monospace,Menlo,Consolas,monospace"></label><button id="sGen">Create a code</button><button id="sNow">Sync now</button><button id="sOff">Turn off</button></div>
+      <p class="note" id="sMsg" role="status" style="margin:0 0 8px">Phone sync is off.</p>
+      <label class="note">Sync service address <input id="sUrl" type="url" size="48" autocomplete="off" spellcheck="false" placeholder="https://ritmo-sync.your-subdomain.workers.dev"></label>
+    </section>
   </div>
 
   <details>
@@ -472,6 +479,7 @@ summary{cursor:pointer;font-weight:600}
   </details>
 </main>
 
+<script src="../ritmo/link.js"></script>
 <script>
 (() => {
 "use strict";
@@ -1306,9 +1314,13 @@ function renderTrends(){
   $("tTiles").innerHTML=tiles.map(t=>`<div class="stat"><div class="k">${t[0]}</div><div class="v">${t[1]}</div><div class="k">${t[2]||"&nbsp;"}</div></div>`).join("");
 }
 const BKEYS=["coherence.history.v1","coherence.maf.history.v1","coherence.maf.settings.v1","coherence.tone.v1",K.res,K.morn,K.int,K.intSet,K.breath];
-$("tBackup").onclick=()=>{
+function backupData(){
   const data={app:"heart-coherence-trainer", version:3, profile:PROF.list[PROF.cur], saved:new Date().toISOString(), keys:{}};
   BKEYS.forEach(k=>{ const v=LS.get(k); if(v!=null) data.keys[k]=v; });
+  return data;
+}
+$("tBackup").onclick=()=>{
+  const data=backupData();
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
   a.download=`coherence-backup-${PROF.list[PROF.cur].replace(/[^\w-]+/g,"_")}-${new Date().toISOString().slice(0,10)}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   $("tMsg").textContent="Backup downloaded.";
@@ -1322,6 +1334,42 @@ $("tRestore").onchange=async e=>{
   }catch(err){ $("tMsg").textContent="Could not restore: "+err.message; }
   e.target.value="";
 };
+/* Phone sync: after each saved session, upload this profile's history for the Ritmo phone app (../ritmo/).
+   The payload is the same object as a backup file, encrypted with a key derived from the sync code (ritmo/link.js). */
+const SYNCKEY="coherence.sync.v1", SYNCED=[KEY, MHKEY, K.morn, K.int];
+const syncCfg={code:"", url:"", last:0}; try{ Object.assign(syncCfg, JSON.parse(localStorage.getItem(SYNCKEY))||{}); }catch(e){}
+let syncTimer=null, syncBusy=false, syncPending=false;
+const saveSync=()=>{ try{ localStorage.setItem(SYNCKEY, JSON.stringify(syncCfg)); }catch(e){} };
+const sMsg=t=>{ $("sMsg").textContent=t; };
+function showSync(){
+  const RL=window.RitmoLink, on=!!(RL && RL.clean(syncCfg.code) && syncCfg.url);
+  $("sCode").value= RL && RL.clean(syncCfg.code)? RL.pretty(RL.clean(syncCfg.code)) : syncCfg.code; $("sUrl").value=syncCfg.url;
+  $("sGen").textContent= RL && RL.clean(syncCfg.code)? "Create a new code":"Create a code"; $("sNow").disabled=!on; $("sOff").disabled=!on;
+  if(!RL) sMsg("Phone sync needs the hosted page at maps.pensadorsolutions.com/pulse. It is not available in this copy.");
+  else if(!on) sMsg(syncCfg.code? "Add the sync service address to finish." : syncCfg.url? "Create a code to finish." : "Phone sync is off.");
+  else if(syncCfg.last) sMsg(`On. Last upload ${new Date(syncCfg.last).toLocaleString([], {dateStyle:"medium", timeStyle:"short"})}.`);
+  else sMsg("On. Nothing uploaded yet. Press Sync now.");
+}
+async function phoneSync(manual){
+  const RL=window.RitmoLink; if(!RL || !RL.clean(syncCfg.code) || !syncCfg.url) return;
+  if(syncBusy){ syncPending=true; return; }
+  syncBusy=true; if(manual) sMsg("Uploading…");
+  try{ await RL.push(syncCfg.url, syncCfg.code, backupData()); syncCfg.last=Date.now(); saveSync(); showSync(); }
+  catch(err){ sMsg(`Upload failed: ${err.message} It will try again after the next session or when you press Sync now.`); }
+  syncBusy=false; if(syncPending){ syncPending=false; phoneSync(false); }
+}
+const _lsSet=LS.set.bind(LS);
+LS.set=function(k,v){ _lsSet(k,v); if(SYNCED.includes(k) && syncCfg.code){ clearTimeout(syncTimer); syncTimer=setTimeout(()=>phoneSync(false), 3000); } };
+$("sGen").onclick=()=>{ const RL=window.RitmoLink; if(!RL) return; syncCfg.code=RL.clean(RL.makeCode()); syncCfg.last=0; saveSync(); showSync(); if(syncCfg.url) sMsg("New code created. Type it into Ritmo on your phone (Settings, Sync from the computer), then press Sync now here. A phone using an older code will stop receiving."); };
+$("sCode").onchange=()=>{ const RL=window.RitmoLink; if(!RL) return; const v=$("sCode").value.trim(), c=RL.clean(v);
+  if(v && !c){ sMsg("That code is not valid. It is 16 letters and numbers, without the letters I, L, O or U."); return; }
+  syncCfg.code=c; syncCfg.last=0; saveSync(); showSync(); if(c) phoneSync(true); };
+$("sUrl").onchange=()=>{ const v=$("sUrl").value.trim(); if(v && !/^https:\/\/[\w.-]+(:\d+)?\/?$/.test(v) && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(v)){ sMsg("The address must look like https://name.workers.dev"); return; } syncCfg.url=v; saveSync(); showSync(); };
+$("sNow").onclick=()=>phoneSync(true);
+$("sOff").onclick=()=>{ syncCfg.code=""; syncCfg.last=0; saveSync(); showSync(); sMsg("Phone sync is off on this computer. Data already uploaded stays on the sync service, scrambled, until it is replaced."); };
+window.addEventListener("online", ()=>phoneSync(false));
+showSync();
+
 
 // ---------- Profiles ----------
 function renderProf(){ $("profSel").innerHTML=PROF.list.map((n,i)=>`<option value="${i}" ${i===PROF.cur?"selected":""}>${esc(n)}</option>`).join("")+`<option value="add">+ Add person…</option><option value="ren">Rename "${esc(PROF.list[PROF.cur])}"…</option>`; }

@@ -1,14 +1,15 @@
 /* Ritmo: the phone side. Reads saved sessions, shows Today, Trends, Log and Settings. No network calls. */
 (function () {
   'use strict';
-  const S = window.RitmoStore, KEY = 'ritmo.v1';
+  const S = window.RitmoStore, L = window.RitmoLink, KEY = 'ritmo.v1';
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  let st = { people: [{ name: 'Brad', sessions: [] }], cur: 0, age: 39, adj: -5, max: '' };
+  let st = { people: [{ name: 'Brad', sessions: [] }], cur: 0, age: 39, adj: -5, max: '', sync: {} };
   try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && Array.isArray(v.people) && v.people.length) st = Object.assign(st, v); } catch (e) { /* first run or unreadable: start clean */ }
+  st.sync = Object.assign({ url: '', code: '', since: 0, last: 0 }, st.sync);
   st.cur = Math.min(st.people.length - 1, Math.max(0, st.cur | 0));
-  const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '' };
+  const ui = { tab: 'today', metric: 'maf', filter: 'all', open: null, msg: '', syncing: false, syncMsg: '' };
   const me = () => st.people[st.cur];
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { ui.msg = 'Could not save on this device. Storage may be full.'; } }
 
@@ -52,8 +53,8 @@
     const all = me().sessions, now = new Date();
     let h = head('Today', dayFmt.format(now));
     if (!all.length) {
-      return h + '<div class="card"><h2>No sessions yet</h2><p class="sm">Sessions you record on the Chromebook or PC with the strap will show here. Automatic sync is the next piece being built. Until then, download a backup on the live session page and import it here.</p>' +
-        '<button class="cta" data-act="import">Import a backup file</button><button class="ghost" data-act="sample">Try it with sample data</button></div>';
+      return h + '<div class="card"><h2>No sessions yet</h2><p class="sm">Sessions you record on the Chromebook or PC with the strap will show here. Set up sync once in Settings and they arrive by themselves, or import a backup file from the live session page.</p>' +
+        '<button class="cta" data-tab="settings">Set up sync</button><button class="ghost" data-act="import">Import a backup file</button><button class="ghost" data-act="sample">Try it with sample data</button></div>';
     }
     const r = S.readiness(all, now);
     h += '<div class="card"><div class="lab">Morning readiness</div>';
@@ -149,9 +150,48 @@
       (sample ? '<button class="ghost warn" data-act="unsample">Remove sample data</button>' : (me().sessions.length ? '' : '<button class="ghost" data-act="sample">Load sample data</button>')) +
       (me().sessions.length && !sample ? '<button class="ghost warn" data-act="erase">Erase ' + esc(me().name) + '\u2019s sessions from this phone</button>' : '') +
       '<p class="xs">A backup file comes from Trends, Download backup on the live session page. Importing twice is safe: sessions already here are skipped.</p></div>' +
-      '<div class="card"><div class="lab">Not built yet</div><p class="sm">Automatic sync from the Chromebook, Send to Apple Health, and the optional morning reminder are the next pieces.</p></div>' +
+      syncCard() +
+      '<div class="card"><div class="lab">Not built yet</div><p class="sm">Send to Apple Health and the optional morning reminder are the next pieces.</p></div>' +
       '<div class="card"><div class="lab">About</div><p class="xs">Ritmo is a personal training log, not a medical device. Heart rate and HRV from a chest strap are good for spotting your own trends, not for diagnosing anything. Chest pain, fainting, or an irregular heartbeat are reasons to stop and see a doctor.</p></div>' +
       '<input type="file" id="file" accept="application/json,.json" hidden>';
+  }
+
+  function syncCard() {
+    const y = st.sync, on = !!L.clean(y.code) && !!y.url;
+    return '<div class="card"><div class="lab">Sync from the computer</div>' +
+      '<p class="sm">' + (on ? 'On. New sessions are fetched each time you open Ritmo.' : 'Needs two things from the live session page (Trends, Phone sync): the sync code, 16 letters and numbers, and the service address.') + '</p>' +
+      '<label class="row">Sync code<input class="in" id="code" style="width:215px;font-size:15px" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" value="' + esc(L.clean(y.code) ? L.pretty(L.clean(y.code)) : y.code) + '"></label>' +
+      '<label class="row">Service address<input class="in" id="surl" style="width:215px;font-size:13px;text-align:left" inputmode="url" autocapitalize="none" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="https://ritmo-sync\u2026workers.dev" value="' + esc(y.url) + '"></label>' +
+      (on ? '<button class="ghost" data-act="sync"' + (ui.syncing ? ' disabled' : '') + '>' + (ui.syncing ? 'Syncing\u2026' : 'Sync now') + '</button>' : '') +
+      (ui.syncMsg ? '<p class="sm" role="status" style="color:var(--text)">' + esc(ui.syncMsg) + '</p>' : '') +
+      (on && y.last ? '<p class="xs">Last successful sync ' + esc(when(new Date(y.last).toISOString())) + '.</p>' : '') +
+      '<p class="xs">Sessions are encrypted on the computer with this code before upload. The service stores only scrambled data and never sees the code. Sync goes one way, from the computer to this phone.</p></div>';
+  }
+
+  /* Where a synced profile lands: the person with the same name, else the only person here when the channel
+     also holds just one profile (so "Me" on the computer can fill "Brad" on the phone), else a new person. */
+  function landing(name, onlyOne) {
+    const hit = st.people.find((p) => p.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (hit) return hit;
+    if (onlyOne && st.people.length === 1) return st.people[0];
+    const p = { name, sessions: [] }; st.people.push(p); return p;
+  }
+  async function syncNow(manual) {
+    const y = st.sync; if (ui.syncing || !L.clean(y.code) || !y.url) return;
+    ui.syncing = true; ui.syncMsg = ''; if (manual) render();
+    try {
+      const got = await L.pull(y.url, y.code, manual ? 0 : y.since); let added = 0;
+      got.items.forEach((it) => {
+        const b = S.fromBackup(it.payload), p = landing(b.profile, got.found === 1);
+        p.sessions = p.sessions.filter((s) => !s.sample);
+        const r = S.merge(p.sessions, b.sessions); p.sessions = r.sessions; added += r.added;
+      });
+      y.since = got.newest; y.last = Date.now(); save();
+      ui.syncMsg = !got.found ? 'Connected, but nothing has been uploaded with this code yet. Tap Sync now on the live session page.' : added ? 'Added ' + added + ' new session' + (added === 1 ? '' : 's') + '.' : 'Up to date.';
+      if (added && !manual) ui.msg = added + ' new session' + (added === 1 ? '' : 's') + ' synced from the computer.';
+    } catch (e) { ui.syncMsg = e.message; }
+    ui.syncing = false;
+    if (manual || ui.msg) render();
   }
 
   const TABS = [['today', 'Today', today], ['trends', 'Trends', trends], ['log', 'Log', log], ['settings', 'Settings', settings]];
@@ -188,6 +228,7 @@
     else if (d.open) ui.open = ui.open === d.open ? null : d.open;
     else if (d.act === 'import') { $('file').click(); return; }
     else if (d.act === 'csv') { exportCsv(); return; }
+    else if (d.act === 'sync') { syncNow(true); return; }
     else if (d.act === 'sample') { me().sessions = S.sample(new Date()); save(); ui.tab = 'today'; }
     else if (d.act === 'unsample') { me().sessions = me().sessions.filter((s) => !s.sample); save(); }
     else if (d.act === 'erase') { if (!window.confirm('Erase all of ' + me().name + '\u2019s sessions from this phone? This cannot be undone here.')) return; me().sessions = []; save(); }
@@ -199,6 +240,8 @@
     const t = e.target;
     if (t.id === 'file') { if (t.files[0]) importFile(t.files[0]); return; }
     if (t.id === 'who') st.cur = +t.value;
+    else if (t.id === 'code') { st.sync.code = L.clean(t.value) || t.value.trim().slice(0, 40); st.sync.since = 0; ui.syncMsg = t.value.trim() && !L.clean(t.value) ? 'That code is not valid yet. It should be 16 letters and numbers.' : ''; save(); render(); if (L.clean(t.value)) syncNow(true); return; }
+    else if (t.id === 'surl') { const v = t.value.trim(); st.sync.url = /^https:\/\/[\w.-]+(:\d+)?\/?$/.test(v) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(v) ? v : ''; st.sync.since = 0; ui.syncMsg = v && !st.sync.url ? 'The address must look like https://name.workers.dev' : ''; save(); render(); if (st.sync.url) syncNow(true); return; }
     else if (t.id === 'rename') me().name = t.value.trim().slice(0, 40) || me().name;
     else if (t.id === 'age') st.age = Math.min(90, Math.max(14, Math.round(+t.value) || 39));
     else if (t.id === 'adj') st.adj = +t.value;
@@ -208,5 +251,7 @@
   });
 
   render();
+  syncNow(false);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - st.sync.last > 60000) syncNow(false); });
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

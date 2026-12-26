@@ -2,13 +2,13 @@
 
 Ritmo is the phone side of the heart rate trainer. The live session page (`pulse/index.html`) reads the heart rate strap over Web Bluetooth on a Chromebook or PC. This app shows what those sessions add up to: morning readiness, weekly minutes, trends, a log and a CSV export. It installs to the iPhone Home Screen and works offline. It has no Bluetooth, because iOS does not offer Web Bluetooth to web apps.
 
-Unlisted and marked `noindex`. No server, no account, no analytics. Not a medical device.
+Unlisted and marked `noindex`. No account and no analytics. Nothing leaves the phone unless sync is turned on, and then the app only downloads. Not a medical device.
 
 ## Status
 
-Piece 1 of the build. Sessions arrive by importing the JSON backup file from the live session page (Trends, Download backup). Encrypted automatic sync, Send to Apple Health and an optional morning reminder are planned and not built.
+Sessions arrive in one of two ways: automatic encrypted sync from the live session page (see `sync/README.md`, which needs a one-time Cloudflare setup), or importing the JSON backup file from the live session page (Trends, Download backup). Send to Apple Health and an optional morning reminder are planned and not built.
 
-Not yet tested on a real iPhone or with real strap data. Checked in headless Chromium at iPhone 13 size with generated sample data and a hand-made backup file.
+Not yet tested on a real iPhone or with real strap data. Checked in headless Chromium at iPhone 13 size with generated sample data, a hand-made backup file, and a sync round trip against a local copy of the sync service.
 
 ## Files
 
@@ -16,6 +16,8 @@ Not yet tested on a real iPhone or with real strap data. Checked in headless Chr
 | --- | --- |
 | `store.js` | Pure logic: backup import, de-duplication, weekly minutes, readiness baseline and verdict, trend series, zones, CSV |
 | `app.js` | Screens and local storage (`ritmo.v1`) |
+| `link.js` | Sync client: sync code, key derivation, encryption, upload and download. Also loaded by the live session page |
+| `sync/` | The Cloudflare Worker that stores the encrypted history |
 | `sw.js`, `manifest.webmanifest`, icons | Offline shell and Home Screen install |
 | `tests/store.test.js` | `node ritmo/tests/store.test.js` |
 
