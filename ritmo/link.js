@@ -50,9 +50,11 @@
     if (!res.ok && res.status !== 404) throw new Error('The sync service answered ' + res.status + '.');
     return res;
   }
-  /* Upload one profile's history. `payload` is the same object the live page writes to a backup file. */
-  async function push(url, code, payload, f) {
-    f = f || fetch.bind(globalThis); const k = await derive(code), slot = await slotOf(k.id, payload.profile || 'Me');
+  /* Upload one profile's history. `payload` is the same object the live page writes to a backup file.
+     `device` is a random id kept by each computer, so two computers recording the same profile each keep
+     their own slot and neither upload replaces the other. The phone merges the slots. */
+  async function push(url, code, payload, f, device) {
+    f = f || fetch.bind(globalThis); const k = await derive(code), slot = await slotOf(k.id, (payload.profile || 'Me').trim() + (device ? '|' + device : ''));
     const res = await call(f, root(url) + '/c/' + k.id + '/' + slot, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: await seal(k.key, payload) });
     if (res.status === 404) throw new Error('The sync service address looks wrong.');
     return res.json();
@@ -71,5 +73,7 @@
   }
   async function forget(url, code, f) { f = f || fetch.bind(globalThis); const k = await derive(code); await call(f, root(url) + '/c/' + k.id, { method: 'DELETE' }); }
 
-  return { ALPHA, makeCode, clean, pretty, derive, slotOf, seal, open, push, pull, forget };
+  function makeDevice() { return hex(crypto.getRandomValues(new Uint8Array(8))); }
+
+  return { ALPHA, makeCode, makeDevice, clean, pretty, derive, slotOf, seal, open, push, pull, forget };
 });

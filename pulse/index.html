@@ -1337,7 +1337,7 @@ $("tRestore").onchange=async e=>{
 /* Phone sync: after each saved session, upload this profile's history for the Ritmo phone app (../ritmo/).
    The payload is the same object as a backup file, encrypted with a key derived from the sync code (ritmo/link.js). */
 const SYNCKEY="coherence.sync.v1", SYNCED=[KEY, MHKEY, K.morn, K.int];
-const syncCfg={code:"", url:"", last:0}; try{ Object.assign(syncCfg, JSON.parse(localStorage.getItem(SYNCKEY))||{}); }catch(e){}
+const syncCfg={code:"", url:"", last:0, device:""}; try{ Object.assign(syncCfg, JSON.parse(localStorage.getItem(SYNCKEY))||{}); }catch(e){}
 let syncTimer=null, syncBusy=false, syncPending=false;
 const saveSync=()=>{ try{ localStorage.setItem(SYNCKEY, JSON.stringify(syncCfg)); }catch(e){} };
 const sMsg=t=>{ $("sMsg").textContent=t; };
@@ -1354,7 +1354,7 @@ async function phoneSync(manual){
   const RL=window.RitmoLink; if(!RL || !RL.clean(syncCfg.code) || !syncCfg.url) return;
   if(syncBusy){ syncPending=true; return; }
   syncBusy=true; if(manual) sMsg("Uploading…");
-  try{ await RL.push(syncCfg.url, syncCfg.code, backupData()); syncCfg.last=Date.now(); saveSync(); showSync(); }
+  try{ if(!syncCfg.device){ syncCfg.device=RL.makeDevice(); saveSync(); } await RL.push(syncCfg.url, syncCfg.code, backupData(), null, syncCfg.device); syncCfg.last=Date.now(); saveSync(); showSync(); }
   catch(err){ sMsg(`Upload failed: ${err.message} It will try again after the next session or when you press Sync now.`); }
   syncBusy=false; if(syncPending){ syncPending=false; phoneSync(false); }
 }

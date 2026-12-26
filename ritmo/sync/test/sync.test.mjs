@@ -49,6 +49,12 @@ await ok('round trip: push then pull returns the same history, and the server ho
   await L.push(URL0, code, { ...payload, profile: 'Linda' }, f);
   assert.strictEqual((await L.pull(URL0, code, 0, f)).found, 2);
   await L.push(URL0, code, payload, f); assert.strictEqual((await L.pull(URL0, code, 0, f)).found, 2); // same profile overwrites
+  // Two computers recording the same profile keep separate slots, and a repeat upload from one replaces only its own.
+  const d1 = L.makeDevice(), d2 = L.makeDevice(); assert.ok(/^[0-9a-f]{16}$/.test(d1) && d1 !== d2);
+  const pc = { ...payload, keys: { 'coherence.maf.history.v1': JSON.stringify([{ date: '2026-12-24T13:00:00.000Z', dur: 1200, avg: 129 }]) } };
+  await L.push(URL0, code, payload, f, d1); await L.push(URL0, code, pc, f, d2); await L.push(URL0, code, payload, f, d1);
+  const all = await L.pull(URL0, code, 0, f); assert.strictEqual(all.found, 4);
+  assert.strictEqual(all.items.filter((i) => JSON.stringify(i.payload) === JSON.stringify(pc)).length, 1);
 });
 
 await ok('a different code sees nothing, and a wrong key cannot decrypt', async () => {
