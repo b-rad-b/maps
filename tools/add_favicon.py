@@ -3,7 +3,8 @@
 
 Run from the repo root after adding a new page:  python3 tools/add_favicon.py
 Pages that already declare their own icon (the installable apps: trail, calm, ritmo, daymoon)
-are left alone. Icon files live at the repo root: favicon.ico (16/32/48), favicon.svg,
+are left alone. Icon files live at the repo root: favicon.ico (16/32/48) and favicon.svg
+(the logo as is, navy; the SVG turns off-white in a dark colour scheme),
 apple-touch-icon.png (180 px, full logo).
 """
 import os, re, sys
