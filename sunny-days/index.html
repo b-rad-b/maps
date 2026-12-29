@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Where the Sun Shines · Sunny days and vitamin D days worldwide</title>
+<title>Where the Sun Shines · Sunny days, vitamin D days and the coldest and hottest day worldwide</title>
 <link rel="icon" href="../favicon.ico" sizes="48x48">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<meta name="description" content="An interactive globe of sunny days per year, month by month, for every place on Earth, plus vitamin D days and solar energy. Built from 25 years of NASA daily satellite records (2001 to 2025) with MapLibre GL JS.">
+<meta name="description" content="An interactive globe of sunny days per year, month by month, for every place on Earth, plus vitamin D days, solar energy and the typical coldest and hottest day of the year. Built from NASA daily satellite and weather records with MapLibre GL JS.">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <style>
 @font-face{font-family:"Lato";src:url("../fonts/Lato-Regular.ttf") format("truetype");font-weight:400}
@@ -36,6 +36,7 @@ h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:900;
 .what b{color:var(--ink)}
 .legend-title{font-size:13px;font-weight:900;margin:0 0 6px}
 .ramp{height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.25)}
+.ticks span:first-child:nth-last-child(6){color:var(--ink);font-weight:900;min-width:36px}
 .ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}
 .rowline{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:9px;color:var(--muted)}
 .rowline input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
@@ -130,22 +131,24 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
   <button class="hide" id="hide" aria-expanded="true">Hide</button>
   <div class="kicker"><a href="../">Pensador Solutions · Web GIS portfolio</a></div>
   <h1>Where the Sun Shines</h1>
-  <p class="sub">Sunny days for every place on Earth, counted day by day from 25 years of NASA satellite records, 2001 to 2025. Click anywhere for the full year.</p>
+  <p class="sub">Sunny days for every place on Earth, counted day by day from 25 years of NASA satellite records, plus vitamin D days and the typical coldest and hottest day of the year. Click anywhere for the full year.</p>
 
   <h2>Show</h2>
   <div class="chips" id="metrics"></div>
   <p class="what" id="what"></p>
 
-  <h2>When</h2>
+  <h2 id="whenHead">When</h2>
   <div class="chips" id="seasons"></div>
   <div class="months" id="months"></div>
-  <div class="rowline"><button class="linkbtn" id="play" aria-pressed="false">▶ Play the year</button></div>
+  <div class="rowline" id="playRow"><button class="linkbtn" id="play" aria-pressed="false">▶ Play the year</button></div>
 
   <h2>Legend</h2>
   <p class="legend-title" id="legTitle"></p>
   <div class="ramp" id="ramp"></div>
   <div class="ticks" id="ticks"></div>
-  <div class="rowline"><label for="minv">Only show at least</label><input type="range" id="minv" min="0" max="100" value="0" step="1"><output id="minOut">any</output></div>
+  <div class="ticks" id="ticks2" style="display:none"></div>
+  <p class="small" id="legNote" style="display:none;margin-top:6px"></p>
+  <div class="rowline" id="minRow"><label for="minv">Only show at least</label><input type="range" id="minv" min="0" max="100" value="0" step="1"><output id="minOut">any</output></div>
   <div class="checks">
     <label><input type="checkbox" id="dimOcean" checked> Dim the oceans</label>
     <label><input type="checkbox" id="smooth" checked> Smooth</label>
@@ -171,7 +174,7 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
   <div id="cardBody"></div>
 </section>
 
-<div class="credit"><span>Data: NASA POWER v10 (CERES SYN1deg daily cloud, sunlight and UV), 2001 to 2025, retrieved Dec 28, 2026.</span> <span>Base map: Natural Earth 5.1.</span> <span>View: globe (vertical perspective) or Web Mercator; data grid 1° × 1°, WGS 84.</span> <span>Map and analysis: Pensador Solutions LLC, Tucson, Arizona, built with Claude (Anthropic), December 2026.</span></div>
+<div class="credit"><span>Data: NASA POWER v10 (CERES SYN1deg daily cloud, sunlight and UV, 2001 to 2025; MERRA-2 daily temperature, 1991 to 2020), retrieved Dec 28 and 29, 2026.</span> <span>Base map: Natural Earth 5.1.</span> <span>View: globe (vertical perspective) or Web Mercator; data grid 1° × 1°, WGS 84.</span> <span>Map and analysis: Pensador Solutions LLC, Tucson, Arizona, built with Claude (Anthropic), December 2026.</span></div>
 <div class="tip" id="tip"></div>
 
 <dialog id="about" aria-labelledby="aboutH">
@@ -194,6 +197,11 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
     <p>NASA publishes the UV index as a 24-hour average. It is converted here to a midday value using the sun's path for that latitude and date (peak hour ÷ daily mean of cos(solar zenith angle)<sup>2.95</sup>). Tested against NASA's hourly UV index at 12 cities for all of 2019, the estimate had no overall bias, a mean error of 0.23 UV index points, and put 98.5% of days on the right side of the threshold; yearly counts were within 7 days.</p>
     <p>This is sun potential, not a personal dose. Skin tone, age, clothing, sunscreen, shade and time outdoors all change what a person makes, and none of this is medical advice.</p>
 
+    <h3>Coldest and hottest day of the year</h3>
+    <p>These two layers follow the idea behind NOAA's "coldest day" and "warmest day" maps of the United States and extend it to the whole globe. For each cell, 30 years of daily low and high temperatures (1991 to 2020, the same years as NOAA's current climate normals) are averaged by calendar date and smoothed with six yearly harmonics. The <b>coldest day</b> is the date the smoothed daily low bottoms out, and the <b>hottest day</b> is the date the smoothed daily high peaks.</p>
+    <p>The color is the number of days between that date and the solstice that opens the season (December 21 or June 21, swapped south of the equator), which is why the legend carries two rows of dates. Places where the typical low or high changes by less than 3°C (about 5°F) through the year are dimmed, because the date means little there.</p>
+    <p><b>Read the date as the middle of a stretch, not a forecast.</b> The yearly temperature curve is nearly flat at its bottom and top, so the exact date moves by a week or more depending on how the curve is smoothed. The click panel gives the stretch of dates within 1°F of the extreme.</p>
+
     <h3>Solar energy</h3>
     <p>Average sunlight reaching flat ground, in kilowatt-hours per square meter per day. The same number is often called peak sun hours and is the starting point for sizing solar panels.</p>
 
@@ -205,6 +213,8 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
       <li><b>Coarse cells.</b> A cell is 1° of latitude by 1° of longitude: 69 miles north to south and about 58 miles east to west at Tucson's latitude. Coasts, mountains and valleys inside one cell are averaged together, so a foggy coast and a sunny inland valley can share one number. City rankings use the cell the city sits in.</li>
       <li><b>Satellites see more cloud than people do.</b> Thin high cloud that a person would still call a sunny day counts as cloud here.</li>
       <li><b>The record is not perfectly even.</b> The cloud product blends polar-orbiting and geostationary satellites, and the satellites were replaced over the years. A "trend since 2001" layer was built, tested and left out, because the changes it showed lined up with the years geostationary satellites were replaced (2004, 2017 and 2018) and with the edges of each satellite's field of view, not with climate. Where the first 17 years and the last 8 years disagree by more than 20 days, the click panel says so. A faint seam near 40° W in the Atlantic is the same effect.</li>
+      <li><b>Temperatures come from a weather model record.</b> MERRA-2 blends observations into a global model on a grid of about 35 by 40 miles, averaged here to the 1° cells. Mountain towns, valley floors and coasts differ from their cell: typical highs and lows can be several degrees off a local weather station, and coastal cells lean toward the later dates of the sea. One known miss: across central Florida the model's highs level off in late May, so the hottest day lands around May 28 to June 4, while weather stations there peak in July and August.</li>
+      <li><b>Near the equator the two date layers jump.</b> The seasons flip at the equator, and many tropical places have two warm and two cool spells a year, so only the larger one is shown.</li>
       <li><b>Polar regions.</b> Days with no daylight have no daytime cloud value and are not counted as sunny or cloudy. The flat view stops at 85° latitude.</li>
       <li><b>Averages hide swings.</b> The click panel gives the typical year-to-year swing (one standard deviation) for each place.</li>
     </ul>
@@ -214,13 +224,16 @@ dialog::backdrop{background:rgba(4,7,14,.7)}
       <li>Read daily <code>CLOUD_AMT_DAY</code>, <code>ALLSKY_SFC_SW_DWN</code> and <code>ALLSKY_SFC_UV_INDEX</code> from the NASA POWER public data store (Zarr on Amazon S3), local solar time, 9,131 days × 64,800 cells.</li>
       <li>Classify each day, count by month and year, and average the 25 years.</li>
       <li>Estimate midday UV index and count days at 3 or more.</li>
-      <li>Pack the monthly grids into one 1.8 MB file. The browser paints them onto the globe itself, so there is no map server and no API key.</li>
+      <li>Read daily <code>T2M_MIN</code> and <code>T2M_MAX</code> for 1991 to 2020, average by calendar date, smooth, and find the dates of the lowest low and highest high.</li>
+      <li>Pack the grids into two files of 1.8 and 1.7 MB. The browser paints them onto the globe itself, so there is no map server and no API key.</li>
     </ol>
     <p>The Python scripts for every step are in <a href="https://github.com/b-rad-b/maps/tree/main/sunny-days/method" rel="noopener">the method folder</a>.</p>
 
     <h3>Sources</h3>
     <ul>
       <li>NASA Langley Research Center, POWER Project, version 10 daily data, from CERES SYN1deg (Terra, Aqua, NOAA-20 and geostationary imagers). Data for 2001-01-01 to 2025-12-31, retrieved December 28, 2026. <a href="https://power.larc.nasa.gov/" rel="noopener">power.larc.nasa.gov</a></li>
+      <li>NASA Langley Research Center, POWER Project, version 10 daily 2 m maximum and minimum temperature, from NASA GMAO MERRA-2. Data for 1991-01-01 to 2020-12-31, retrieved December 29, 2026.</li>
+      <li>NOAA National Centers for Environmental Information, "Coldest Day of the Year" and "Warmest Day of the Year" maps, 1991 to 2020 U.S. Climate Normals, as published on <a href="https://www.climate.gov/news-features/understanding-climate/interactive-map-coldest-day-year-across-united-states" rel="noopener">climate.gov</a> (inspiration and comparison).</li>
       <li>Natural Earth 5.1, 1:50 million coastlines, borders and lakes, and 1:10 million populated places (public domain).</li>
       <li id="srcNoaa"></li>
       <li>MapLibre GL JS 5.24 (BSD-3-Clause), Noto Sans (OFL), Lato (OFL).</li>
