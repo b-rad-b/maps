@@ -8,6 +8,7 @@
   const MON = MONTHS.map(m => m.slice(0, 3));
   const MDAYS = [31, 28.24, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];   // mean month lengths, 2001 to 2025
   const CIVIDIS = ['#00224e', '#083370', '#35456c', '#4f576c', '#666970', '#7d7c78', '#948e77', '#aea371', '#c8b866', '#e5cf52', '#fee838'];
+  const VIRIDIS = ['#440154', '#482475', '#414487', '#355f8d', '#2a788e', '#21918c', '#22a884', '#44bf70', '#7ad151', '#bddf26', '#fde725'];
   const PLASMA = ['#0d0887', '#41049d', '#6a00a8', '#8f0da4', '#b12a90', '#cc4778', '#e16462', '#f2844b', '#fca636', '#fcce25', '#f0f921'];
   const BG = [11, 18, 32];
   const here = location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
@@ -20,6 +21,8 @@
     clear: { label: 'Clear days', unit: 'clear days', ramp: CIVIDIS, what: '<b>Clear days</b> are the blue-sky days: cloud covered 30% of the daytime sky or less.' },
     cloudy: { label: 'Cloudy days', unit: 'cloudy days', ramp: CIVIDIS, reverse: true, what: '<b>Cloudy days</b> are the gray ones: cloud covered more than 70% of the daytime sky.' },
     vitd: { label: 'Vitamin D days', unit: 'vitamin D days', ramp: PLASMA, what: '<b>Vitamin D days</b> are days when the midday UV index reaches 3 or more, clouds included, which is strong enough for skin to make vitamin D. Sun potential, not a personal dose.' },
+    cold: { label: 'Coldest day', unit: 'coldest day', ramp: VIRIDIS, date: true, lo: -30, hi: 90, what: 'The <b>coldest day</b> is the date when the typical daily low bottoms out, from 30 years of daily temperatures (1991 to 2020). Color shows how long after the shortest day it comes. Dry inland places bottom out early; coasts and oceans lag by weeks.' },
+    hot: { label: 'Hottest day', unit: 'hottest day', ramp: VIRIDIS, date: true, lo: -90, hi: 90, what: 'The <b>hottest day</b> is the date when the typical daily high peaks, from 30 years of daily temperatures (1991 to 2020). Color shows how long before or after the longest day it comes. Monsoon regions like southern Arizona and India peak early, before the rains.' },
     solar: { label: 'Solar energy', unit: 'kWh/m² a day', ramp: CIVIDIS, energy: true, what: '<b>Solar energy</b> is the average sunlight reaching flat ground each day, also called peak sun hours. It is the starting point for sizing solar panels.' }
   };
   const SEASONS = [
@@ -38,10 +41,10 @@
     if (!('DecompressionStream' in window)) throw new Error('This browser is too old to unpack the data. Please update it.');
     return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   }
-  let raw, cities, geo;
+  let raw, tempRaw, cities, geo;
   try {
-    [raw, cities, geo] = await Promise.all([
-      gunzip('data/sun.bin.gz'),
+    [raw, tempRaw, cities, geo] = await Promise.all([
+      gunzip('data/sun.bin.gz'), gunzip('data/temp.bin.gz'),
       fetch('data/cities.json').then(r => r.json()),
       Promise.all(['ocean', 'borders', 'states', 'lakes', 'coast'].map(n => fetch('data/' + n + '.geojson').then(r => r.json())))
     ]);
@@ -52,6 +55,16 @@
     vitd: i => layer(48 + i), uvpk: i => layer(60 + i), sdS: layer(72), sdC: layer(73),
     era: new Int8Array(raw.buffer, raw.byteOffset + 74 * N, N), land: layer(75)
   };
+  // temperature layers (Int16, little-endian): dates are day indexes, 0 = January 1; temperatures are tenths of a degree C
+  const T16 = new Int16Array(tempRaw.buffer, tempRaw.byteOffset, tempRaw.byteLength / 2), tl = k => T16.subarray(k * N, (k + 1) * N);
+  const T = { cold: tl(0), hot: tl(1), coldT: tl(2), hotT: tl(3), rngLow: tl(4), rngHigh: tl(5), coldA: tl(6), coldB: tl(7), hotA: tl(8), hotB: tl(9), hi: m => tl(10 + m), lo: m => tl(22 + m) };
+  const MSTART = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  const dateText = (d, long) => { d = ((Math.round(d) % 365) + 365) % 365; let m = 11; while (MSTART[m] > d) m--; return (long ? MONTHS[m] : MON[m]) + ' ' + (d - MSTART[m] + 1); };
+  const degF = t => Math.round(t / 10 * 9 / 5 + 32), tempText = t => degF(t) + '°F (' + Math.round(t / 10) + '°C)';
+  // days after the solstice that starts the season: Dec 21 (index 354) or Jun 21 (171), swapped south of the equator
+  const solstice = (metric, c) => ((metric === 'cold') === (c >= N / 2)) ? 354 : 171;
+  const lagOf = (metric, c) => ((T[metric][c] - solstice(metric, c) + 547) % 365) - 182;
+  const flatYear = (metric, c) => (metric === 'cold' ? T.rngLow[c] : T.rngHigh[c]) < 30;      // under 3 C of seasonal swing
   const cellOf = (lat, lon) => {
     const i = Math.min(NLAT - 1, Math.max(0, Math.floor(lat + 90)));
     const j = ((Math.floor(lon + 180) % NLON) + NLON) % NLON;
@@ -65,6 +78,7 @@
   // value of one cell for a metric over a set of months
   function cellValue(metric, c, ms) {
     let v = 0;
+    if (METRICS[metric].date) return lagOf(metric, c);
     if (metric === 'solar') { let w = 0; for (const m of ms) { v += D.psh(m)[c] / 20 * MDAYS[m]; w += MDAYS[m]; } return v / w; }
     for (const m of ms) {
       if (metric === 'sunny') v += D.sunny(m)[c];
@@ -74,11 +88,16 @@
     }
     return v / 8;
   }
-  const domainMax = () => METRICS[state.metric].energy ? 8 : periodDays();
-  let field = new Float32Array(N);
+  const domainMax = () => METRICS[state.metric].date ? METRICS[state.metric].hi : METRICS[state.metric].energy ? 8 : periodDays();
+  const domainMin = () => METRICS[state.metric].date ? METRICS[state.metric].lo : 0;
+  let field = new Float32Array(N); const flat = new Uint8Array(N);
   function computeField() {
-    const ms = periodMonths();
-    for (let c = 0; c < N; c++) field[c] = cellValue(state.metric, c, ms);
+    const ms = periodMonths(), m = METRICS[state.metric];
+    for (let c = 0; c < N; c++) {
+      const v = cellValue(state.metric, c, ms);
+      field[c] = m.date ? Math.max(m.lo, Math.min(m.hi, v)) : v;       // clamp dates so smoothing does not blend across a wrap
+      flat[c] = m.date && flatYear(state.metric, c) ? 1 : 0;
+    }
   }
 
   // ---------- colour ----------
@@ -91,7 +110,7 @@
     }
     return out;
   }
-  const LUTS = new Map([[CIVIDIS, lut(CIVIDIS)], [PLASMA, lut(PLASMA)]]);
+  const LUTS = new Map([[CIVIDIS, lut(CIVIDIS)], [PLASMA, lut(PLASMA)], [VIRIDIS, lut(VIRIDIS)]]);
 
   // ---------- canvas (Web Mercator rows, 4 px per degree) ----------
   const W = 1440, H = 1440, MAXLAT = 85.0511287798;
@@ -109,15 +128,15 @@
     colJ[x] = (j + NLON) % NLON; colF[x] = fj - j;
   }
   function paint() {
-    const m = METRICS[state.metric], L = LUTS.get(m.ramp), dmax = domainMax(), minV = state.min / 100 * dmax, px = img.data;
+    const m = METRICS[state.metric], L = LUTS.get(m.ramp), dmax = domainMax(), dmin = domainMin(), minV = m.date ? -1e9 : state.min / 100 * dmax, px = img.data;
     for (let y = 0, p = 0; y < H; y++) {
       const i0 = rowI[y] * NLON, i1 = i0 + NLON, fy = state.smooth ? rowF[y] : (rowF[y] < 0.5 ? 0 : 1);
       for (let x = 0; x < W; x++, p += 4) {
         const j0 = colJ[x], j1 = (j0 + 1) % NLON, fx = state.smooth ? colF[x] : (colF[x] < 0.5 ? 0 : 1);
         const v = (field[i0 + j0] * (1 - fx) + field[i0 + j1] * fx) * (1 - fy) + (field[i1 + j0] * (1 - fx) + field[i1 + j1] * fx) * fy;
-        let t = v / dmax; if (m.reverse) t = 1 - t;
+        let t = (v - dmin) / (dmax - dmin); if (m.reverse) t = 1 - t;
         const q = (t <= 0 ? 0 : t >= 1 ? 255 : (t * 255) | 0) * 3;
-        if (v + 1e-6 < minV) { px[p] = (L[q] + BG[0] * 5) / 6; px[p + 1] = (L[q + 1] + BG[1] * 5) / 6; px[p + 2] = (L[q + 2] + BG[2] * 5) / 6; }
+        if (v + 1e-6 < minV || flat[(rowF[y] < 0.5 ? i0 : i1) + (colF[x] < 0.5 ? j0 : j1)]) { px[p] = (L[q] + BG[0] * 5) / 6; px[p + 1] = (L[q + 1] + BG[1] * 5) / 6; px[p + 2] = (L[q + 2] + BG[2] * 5) / 6; }
         else { px[p] = L[q]; px[p + 1] = L[q + 1]; px[p + 2] = L[q + 2]; }
         px[p + 3] = 255;
       }
@@ -127,10 +146,10 @@
 
   // cells poleward of 85 degrees, which the Mercator canvas cannot hold, drawn as polygons (globe view)
   function capData() {
-    const m = METRICS[state.metric], L = LUTS.get(m.ramp), dmax = domainMax(), minV = state.min / 100 * dmax, f = [];
+    const m = METRICS[state.metric], L = LUTS.get(m.ramp), dmax = domainMax(), dmin = domainMin(), minV = m.date ? -1e9 : state.min / 100 * dmax, f = [];
     for (const i of [0, 1, 2, 3, 4, 175, 176, 177, 178, 179]) for (let j = 0; j < NLON; j++) {
-      const v = field[i * NLON + j]; let t = v / dmax; if (m.reverse) t = 1 - t;
-      const q = (t <= 0 ? 0 : t >= 1 ? 255 : (t * 255) | 0) * 3, dim = v + 1e-6 < minV;
+      const v = field[i * NLON + j]; let t = (v - dmin) / (dmax - dmin); if (m.reverse) t = 1 - t;
+      const q = (t <= 0 ? 0 : t >= 1 ? 255 : (t * 255) | 0) * 3, dim = v + 1e-6 < minV || flat[i * NLON + j];
       const rgb = [0, 1, 2].map(k => dim ? Math.round((L[q + k] + BG[k] * 5) / 6) : L[q + k]);
       const s = i - 90, w = j - 180;
       f.push({ type: 'Feature', properties: { c: 'rgb(' + rgb.join(',') + ')' }, geometry: { type: 'Polygon', coordinates: [[[w, s], [w + 1, s], [w + 1, s + 1], [w, s + 1], [w, s]]] } });
@@ -199,6 +218,16 @@
   function legend() {
     const m = METRICS[state.metric], dmax = domainMax(), stops = m.reverse ? [...m.ramp].reverse() : m.ramp;
     $('ramp').style.background = 'linear-gradient(90deg,' + stops.join(',') + ')';
+    for (const id of ['whenHead', 'seasons', 'months', 'playRow', 'minRow']) $(id).style.display = m.date ? 'none' : '';
+    $('ticks2').style.display = $('legNote').style.display = m.date ? '' : 'none';
+    if (m.date) {
+      const north = state.metric === 'cold' ? 354 : 171, south = 525 - north, row = (s, tag) => { const t = ['<span>' + tag + '</span>']; for (let k = 0; k <= 4; k++) t.push('<span>' + dateText(s + m.lo + (m.hi - m.lo) * k / 4) + '</span>'); return t.join(''); };
+      $('legTitle').textContent = state.metric === 'cold' ? 'Typical coldest day of the year' : 'Typical hottest day of the year';
+      $('ticks').innerHTML = row(north, 'North'); $('ticks2').innerHTML = row(south, 'South');
+      $('legNote').textContent = 'North and south of the equator the seasons are six months apart, so each color stands for two dates. Dimmed places have less than 5°F between their ' + (state.metric === 'cold' ? 'coldest and warmest typical lows' : 'hottest and coolest typical highs') + ', so no real ' + (state.metric === 'cold' ? 'cold' : 'hot') + ' season.';
+      $('what').innerHTML = m.what; $('rankHead').textContent = (state.metric === 'cold' ? 'Coldest' : 'Hottest') + ' day comes ' + ($('order').value === 'least' ? 'earliest' : 'latest');
+      return;
+    }
     $('legTitle').textContent = m.energy ? 'Solar energy, kWh per m² a day, ' + periodPhrase().replace(/^a year$/, 'yearly average')
       : m.label + ' ' + periodPhrase() + (state.period === 'year' ? '' : ' (out of ' + Math.round(dmax) + ')');
     const n = 4, t = [];
@@ -212,18 +241,20 @@
 
   function ranking() {
     const scope = $('scope').value, minpop = +$('minpop').value, least = $('order').value === 'least', ms = periodMonths();
-    const b = scope === 'view' ? map.getBounds() : null, rows = [];
+    const b = scope === 'view' ? map.getBounds() : null, rows = [], isDate = !!METRICS[state.metric].date;
     for (let k = 0; k < cities.length; k++) {
       const c = cities[k];
       if (c[5] < minpop) break;                       // list is sorted by population
       if (scope === 'us' && c[6] !== 'US') continue;
       if (b && !b.contains([c[4], c[3]])) continue;
-      rows.push([cellValue(state.metric, cellOf(c[3], c[4]), ms), k]);
+      const cell = cellOf(c[3], c[4]);
+      if (isDate && flatYear(state.metric, cell)) continue;
+      rows.push([cellValue(state.metric, cell, ms), k]);
     }
     rows.sort((a, z) => (least ? a[0] - z[0] : z[0] - a[0]) || a[1] - z[1]);
     $('top').innerHTML = rows.slice(0, 10).map(([v, k]) => {
       const c = cities[k], place = c[6] === 'US' ? c[2] : c[1];
-      return '<li tabindex="0" data-k="' + k + '"><span class="nm">' + esc(c[0]) + ' <small>' + esc(place) + '</small></span><span class="v">' + valText(v) + '</span></li>';
+      return '<li tabindex="0" data-k="' + k + '"><span class="nm">' + esc(c[0]) + ' <small>' + esc(place) + '</small></span><span class="v">' + (isDate ? dateText(T[state.metric][cellOf(c[3], c[4])]) : valText(v)) + '</span></li>';
     }).join('') || '<li style="cursor:default"><span class="nm"><small>No cities of that size here.</small></span></li>';
   }
 
@@ -282,7 +313,7 @@
     const title = s.city ? cityLabel(s.city) : near ? 'Near ' + cityLabel(near.c) : (D.land[c] > 25 ? 'Remote land' : 'Open water');
     const lat0 = Math.floor(c / NLON) - 90, lon0 = c % NLON - 180, ew = 69.17 * Math.cos((lat0 + 0.5) * Math.PI / 180);
     const v = cellValue(state.metric, c, ms), m = METRICS[state.metric];
-    const pct = landPercentile(v, state.metric, ms);
+    const pct = m.date ? null : landPercentile(v, state.metric, ms);
     const pctTxt = D.land[c] > 25 && pct !== null ? (pct >= 50 ? 'More than ' + Math.min(99, Math.round(pct)) + '% of the world\'s land' : Math.min(99, Math.round(100 - pct)) + '% of the world\'s land gets more') : '';
     const sunShare = all.map((k) => mSunny[k] / MDAYS[k]); const best = sunShare.indexOf(Math.max(...sunShare)), worst = sunShare.indexOf(Math.min(...sunShare));
     const winter = monthRuns(all.map(k => mVit[k] < 0.25 * MDAYS[k]));
@@ -312,13 +343,24 @@
     u += '<line x1="0" x2="' + CW + '" y1="' + y3 + '" y2="' + y3 + '" stroke="#f1efe6" stroke-width="1" stroke-dasharray="4 3"/>';
     const chart2 = '<svg viewBox="0 0 ' + CW + ' ' + (UH + 30) + '" width="100%" role="img" aria-label="Typical midday UV index by month: ' + all.map(k => MON[k] + ' ' + mUv[k].toFixed(1)).join(', ') + '">' + u + '</svg>';
 
-    const head = state.metric === 'sunny' && state.period === 'year' ? '' :
+    // chart 3: typical high and low by month, with the coldest and hottest dates marked
+    const his = all.map(k => T.hi(k)[c] / 10), los = all.map(k => T.lo(k)[c] / 10), tmn = Math.min(...los, T.coldT[c] / 10), tmx = Math.max(...his, T.hotT[c] / 10), TH = 62, ty = t => 22 + TH - (t - tmn) / Math.max(1, tmx - tmn) * TH;
+    const xOfDay = d => (d + 0.5) / 365 * CW; let tc = '';
+    all.forEach(k => { const x = k * bw + 6, w = bw - 12; tc += '<rect x="' + x.toFixed(1) + '" y="' + ty(his[k]).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + Math.max(2, ty(los[k]) - ty(his[k])).toFixed(1) + '" rx="3" fill="#8f9bb8"/>' +
+      '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (TH + 58) + '" text-anchor="middle" font-size="10.5" fill="#a9b0bf">' + MON[k][0] + '</text>'; });
+    const flatC = flatYear('cold', c), flatH = flatYear('hot', c);
+    if (!flatH) tc += '<circle cx="' + xOfDay(T.hot[c]).toFixed(1) + '" cy="' + ty(T.hotT[c] / 10).toFixed(1) + '" r="5" fill="#ffb000" stroke="#101828" stroke-width="1.5"/><text x="' + Math.min(CW - 30, Math.max(30, xOfDay(T.hot[c]))).toFixed(1) + '" y="' + (ty(T.hotT[c] / 10) - 8).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="900" fill="#ffb000" paint-order="stroke" stroke="#101828" stroke-width="3">' + dateText(T.hot[c]) + ' · ' + degF(T.hotT[c]) + '°</text>';
+    if (!flatC) tc += '<circle cx="' + xOfDay(T.cold[c]).toFixed(1) + '" cy="' + ty(T.coldT[c] / 10).toFixed(1) + '" r="5" fill="#7fd0ff" stroke="#101828" stroke-width="1.5"/><text x="' + Math.min(CW - 30, Math.max(30, xOfDay(T.cold[c]))).toFixed(1) + '" y="' + (ty(T.coldT[c] / 10) + 17).toFixed(1) + '" text-anchor="middle" font-size="10.5" font-weight="900" fill="#7fd0ff" paint-order="stroke" stroke="#101828" stroke-width="3">' + dateText(T.cold[c]) + ' · ' + degF(T.coldT[c]) + '°</text>';
+    const chart3 = '<svg viewBox="0 0 ' + CW + ' ' + (TH + 62) + '" width="100%" role="img" aria-label="Typical high and low by month in degrees Fahrenheit: ' + all.map(k => MON[k] + ' ' + Math.round(his[k] * 9 / 5 + 32) + ' and ' + Math.round(los[k] * 9 / 5 + 32)).join(', ') + '">' + tc + '</svg>';
+    const span = (a, b) => dateText(a, true) + ' to ' + dateText(b, true);
+    const coldTxt = flatC ? 'No real cold season: the typical low changes less than 5°F through the year.' : 'Coldest day: <b>' + dateText(T.cold[c], true) + '</b>, typical low ' + tempText(T.coldT[c]) + '. Lows stay within 1°F of that from ' + span(T.coldA[c], T.coldB[c]) + '.';
+    const hotTxt = flatH ? 'No real hot season: the typical high changes less than 5°F through the year.' : 'Hottest day: <b>' + dateText(T.hot[c], true) + '</b>, typical high ' + tempText(T.hotT[c]) + '. Highs stay within 1°F of that from ' + span(T.hotA[c], T.hotB[c]) + '.';
+    const head = m.date || (state.metric === 'sunny' && state.period === 'year') ? '' :
       '<li><b>' + valText(v) + '</b> ' + m.unit + (m.energy ? ', ' : ' ') + periodPhrase() + '</li>';
     const vitTxt = winter.n === 0 ? 'No vitamin D winter: midday UV is strong enough in every month.'
       : winter.n === 12 ? 'Vitamin D winter lasts all year: midday UV rarely reaches 3.'
         : 'Vitamin D winter: <b>' + winter.text + '</b> (' + winter.n + (winter.n === 1 ? ' month' : ' months') + ' of weak midday UV).';
-    $('cardBody').innerHTML =
-      '<h3>' + esc(title) + '</h3><div class="where">' + coordText(s.lat, s.lon) + ' · average for the ' + Math.round(69.05) + ' × ' + Math.round(ew) + ' mile cell outlined on the map</div>' +
+    const sunBlock =
       '<div class="big"><b>' + fmt(sunny) + '</b><span>sunny days a year<br><span style="color:var(--muted)">' + (pctTxt && state.metric === 'sunny' && state.period === 'year' ? esc(pctTxt[0].toLowerCase() + pctTxt.slice(1)) : fmt(clear) + ' clear + ' + fmt(partly) + ' partly cloudy') + '</span></span></div>' +
       '<div class="split" role="img" aria-label="' + fmt(clear) + ' clear, ' + fmt(partly) + ' partly cloudy, ' + fmt(cloudy) + ' cloudy days a year"><span style="width:' + (clear / daylit * 100).toFixed(1) + '%;background:#fee838"></span><span style="width:' + (partly / daylit * 100).toFixed(1) + '%;background:#a59a72"></span><span style="flex:1;background:#46557c"></span></div>' +
       '<div class="key"><span><i style="background:#fee838"></i>Clear ' + fmt(clear) + '</span><span><i style="background:#a59a72"></i>Partly cloudy ' + fmt(partly) + '</span><span><i style="background:#46557c"></i>Cloudy ' + fmt(cloudy) + '</span></div>' +
@@ -335,6 +377,16 @@
       '<div class="chart-t">Vitamin D: typical midday UV index</div>' + chart2 +
       '<ul class="facts"><li><b>' + fmt(vit) + '</b> vitamin D days a year (midday UV index 3 or more, the dashed line).</li><li>' + vitTxt + '</li></ul>' +
       '<p class="small">Sun potential, not a personal dose or medical advice.</p>';
+    const tempBlock =
+      '<div class="chart-t">Temperature: typical high and low by month (°F)</div>' + chart3 +
+      '<ul class="facts"><li>' + coldTxt + '</li><li>' + hotTxt + '</li></ul>' +
+      (near && D.land[c] < 128 ? '<p class="small" style="color:#ffb7a0">This cell is ' + Math.round(100 - D.land[c] / 2.55) + '% water, and the sea cools and warms late, so these dates run later than the town itself.</p>' : '') +
+      '<p class="small">Temperatures are averages for the whole cell from a weather model record, so a valley town runs warmer and a mountain town cooler.</p>';
+    const dateBig = !m.date ? '' : flatYear(state.metric, c) ? '<div class="big"><span>No real ' + (state.metric === 'cold' ? 'cold' : 'hot') + ' season here</span></div>'
+      : '<div class="big"><b style="font-size:34px;color:' + (state.metric === 'cold' ? '#7fd0ff' : '#ffb000') + '">' + dateText(T[state.metric][c], true) + '</b><span>typical ' + (state.metric === 'cold' ? 'coldest' : 'hottest') + ' day<br><span style="color:var(--muted)">' + (state.metric === 'cold' ? 'low ' + tempText(T.coldT[c]) : 'high ' + tempText(T.hotT[c])) + '</span></span></div>';
+    $('cardBody').innerHTML =
+      '<h3>' + esc(title) + '</h3><div class="where">' + coordText(s.lat, s.lon) + ' · average for the ' + Math.round(69.05) + ' × ' + Math.round(ew) + ' mile cell outlined on the map</div>' +
+      (m.date ? dateBig + tempBlock + '<h2 style="margin-top:14px">Sun here</h2>' + sunBlock : sunBlock + tempBlock);
     $('card').classList.add('on');
   }
 
@@ -377,7 +429,7 @@
   $('smooth').addEventListener('change', e => { state.smooth = e.target.checked; paint(); pushCanvas(); });
   $('dimOcean').addEventListener('change', e => { map.setPaintProperty('ocean', 'fill-opacity', e.target.checked ? 0.55 : 0); map.setPaintProperty('lakes', 'fill-opacity', e.target.checked ? 0.5 : 0); });
   $('showCities').addEventListener('change', e => { for (const l of ['city-dot', 'city-label']) map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'); });
-  for (const id of ['scope', 'minpop', 'order']) $(id).addEventListener('change', ranking);
+  for (const id of ['scope', 'minpop', 'order']) $(id).addEventListener('change', () => { legend(); ranking(); });
   map.on('moveend', () => { if ($('scope').value === 'view') ranking(); });
   const pickCity = e => { const li = e.target.closest('li[data-k]'); if (!li) return; const c = cities[+li.dataset.k]; select(c[3], c[4], c, true); };
   $('top').addEventListener('click', pickCity);
@@ -403,7 +455,9 @@
     const { lat, lng } = e.lngLat; if (!isFinite(lat) || Math.abs(lat) > 90) return;
     const lon = ((lng + 540) % 360) - 180, c = cellOf(lat, lon), v = field[c], near = nearestCity(lat, lon, 40);
     map.getSource('hover').setData(cellRing(c));
-    tip.innerHTML = '<b>' + valText(v) + '</b> ' + esc(METRICS[state.metric].unit) + (METRICS[state.metric].energy ? '' : ' ' + periodPhrase()) + '<br><small>' + (near ? 'near ' + esc(cityLabel(near.c)) : coordText(lat, lon)) + '</small>';
+    const md = METRICS[state.metric].date;
+    tip.innerHTML = (md ? (flat[c] ? 'No real ' + (state.metric === 'cold' ? 'cold' : 'hot') + ' season' : '<b>' + dateText(T[state.metric][c]) + '</b> ' + esc(METRICS[state.metric].unit) + ', typical ' + (state.metric === 'cold' ? 'low ' + degF(T.coldT[c]) : 'high ' + degF(T.hotT[c])) + '°F')
+      : '<b>' + valText(v) + '</b> ' + esc(METRICS[state.metric].unit) + (METRICS[state.metric].energy ? '' : ' ' + periodPhrase())) + '<br><small>' + (near ? 'near ' + esc(cityLabel(near.c)) : coordText(lat, lon)) + '</small>';
     tip.style.display = 'block';
     const x = Math.min(e.point.x + 14, innerWidth - tip.offsetWidth - 8), y = Math.max(8, e.point.y - tip.offsetHeight - 10);
     tip.style.left = x + 'px'; tip.style.top = y + 'px';
