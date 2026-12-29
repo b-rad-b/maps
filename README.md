@@ -9,6 +9,7 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `home-ranges/ealing/` | three.js | Live |
 | `home-ranges/` | three.js + Python pipeline (home-range atlas, 49 places) | Live |
 | `home-ranges/rita-ranch/` | three.js (public-data neighborhood map) | Live |
+| `sunny-days/` | MapLibre GL JS 5 globe + Python (sunny days, vitamin D days and solar energy worldwide from NASA POWER daily data; method in `sunny-days/method/`) | Live |
 | `protomaps-southern-arizona/` | Protomaps / PMTiles + MapLibre GL JS (self-hosted basemap, no key) | Live |
 | `trail/` | MapLibre GL JS + PMTiles PWA (Senda: offline trail map, hike log, desert planner) | Live |
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |

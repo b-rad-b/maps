@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where the Sun Shines · Sunny days and vitamin D days worldwide</title>
+<meta name="description" content="An interactive globe of sunny days per year, month by month, for every place on Earth, plus vitamin D days and solar energy. Built from 25 years of NASA daily satellite records (2001 to 2025) with MapLibre GL JS.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+@font-face{font-family:"Lato";src:url("../fonts/Lato-Regular.ttf") format("truetype");font-weight:400}
+@font-face{font-family:"Lato";src:url("../fonts/Lato-Black.ttf") format("truetype");font-weight:900}
+:root{--bg:#0b1220;--panel:rgba(16,24,40,.94);--ink:#f1efe6;--muted:#a9b0bf;--line:#2c3854;--sun:#fee838;--accent:#ffc83d;--chip:#18233b;--clear:#fee838;--partly:#a59a72;--cloudy:#46557c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:"Lato","Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+#map{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#16223c 0,#0b1220 62%,#060a13 100%)}
+button{font:inherit;color:inherit}
+.panel{position:absolute;left:12px;top:12px;width:348px;max-height:calc(100% - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 22px rgba(0,0,0,.45);padding:14px 16px 12px;z-index:3;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.kicker{padding-right:60px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;font-weight:900;color:var(--accent)}
+.kicker a{color:inherit;text-decoration:none}
+.kicker a:hover{text-decoration:underline}
+h1{font-size:23px;font-weight:900;line-height:1.12;margin:4px 0 6px}
+.sub{font-size:13px;line-height:1.45;color:var(--muted);margin:0 0 4px}
+h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--muted);margin:12px 0 7px;border-top:1px solid var(--line);padding-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{font-size:12.5px;font-weight:900;border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:99px;padding:5px 10px;cursor:pointer;line-height:1.1}
+.chips button:hover,.chips button:focus-visible{border-color:var(--accent);outline:none}
+.chips button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1400}
+.months{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin-top:6px}
+.months button{font-size:11.5px;font-weight:900;border:1px solid var(--line);background:var(--chip);border-radius:4px;padding:5px 0;cursor:pointer}
+.months button:hover,.months button:focus-visible{border-color:var(--accent);outline:none}
+.months button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1400}
+.what{font-size:12.5px;line-height:1.45;color:var(--muted);margin:8px 0 0}
+.what b{color:var(--ink)}
+.legend-title{font-size:13px;font-weight:900;margin:0 0 6px}
+.ramp{height:14px;border-radius:3px;border:1px solid rgba(255,255,255,.25)}
+.ticks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}
+.rowline{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:9px;color:var(--muted)}
+.rowline input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.rowline output{color:var(--ink);font-weight:900;font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+.rowline select{font:inherit;font-size:12.5px;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:3px 4px;max-width:150px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:8px}
+.checks label{display:flex;align-items:center;gap:5px;cursor:pointer}
+.checks input{accent-color:var(--accent)}
+.top{font-size:13px;margin:6px 0 0;padding:0;list-style:none;counter-reset:r}
+.top li{counter-increment:r;display:flex;gap:6px;align-items:baseline;padding:3px 4px;border-radius:4px;cursor:pointer}
+.top li::before{content:counter(r);width:16px;text-align:right;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums;flex:none}
+.top li:hover,.top li:focus-visible{background:var(--chip);outline:none}
+.top .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .nm small{color:var(--muted);font-size:11.5px}
+.top .v{font-weight:900;font-variant-numeric:tabular-nums}
+.small{font-size:11.5px;line-height:1.45;color:var(--muted);margin:8px 0 0}
+.small a,.linkbtn{color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;font-size:inherit}
+.hide{position:absolute;right:10px;top:10px;font-size:12px;border:0;background:none;color:var(--muted);cursor:pointer}
+.panel.min>*:not(.kicker):not(h1):not(.hide){display:none!important}
+
+.card{position:absolute;right:12px;bottom:44px;width:372px;max-height:calc(100% - 120px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 22px rgba(0,0,0,.45);padding:14px 16px 12px;z-index:3;display:none;scrollbar-width:thin}
+.card.on{display:block}
+.card h3{font-size:19px;font-weight:900;margin:0 26px 0 0;line-height:1.15}
+.card .where{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.big{display:flex;align-items:baseline;gap:8px;margin:2px 0}
+.big b{font-size:40px;font-weight:900;line-height:1;color:var(--sun);font-variant-numeric:tabular-nums}
+.big span{font-size:13.5px;line-height:1.3}
+.split{display:flex;height:10px;border-radius:3px;overflow:hidden;margin:8px 0 4px;border:1px solid rgba(255,255,255,.2)}
+.key{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;border:1px solid rgba(255,255,255,.3)}
+.facts{list-style:none;margin:8px 0 0;padding:0;font-size:13px;line-height:1.45}
+.facts li{padding:3px 0;border-top:1px solid var(--line)}
+.facts b{font-weight:900}
+.facts .warn{color:#ffb7a0}
+.chart-t{font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:900;color:var(--muted);margin:10px 0 2px}
+svg text{font-family:"Lato","Segoe UI",system-ui,sans-serif}
+.x{position:absolute;right:8px;top:6px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
+.x:hover{color:var(--ink)}
+
+.north{position:absolute;right:12px;top:12px;width:40px;height:56px;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;z-index:2;cursor:pointer;padding:0}
+.north svg{transition:transform .15s}
+.viewbtn{position:absolute;right:60px;top:12px;z-index:2;display:flex;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.viewbtn button{border:0;background:none;padding:8px 10px;font-size:12px;font-weight:900;cursor:pointer;color:var(--muted)}
+.viewbtn button[aria-pressed=true]{background:var(--accent);color:#1a1400}
+.credit{position:absolute;left:368px;right:12px;bottom:4px;font-size:10.5px;line-height:1.35;color:#c4c9d4;z-index:2;background:rgba(11,18,32,.82);padding:3px 7px;border-radius:4px;pointer-events:none}
+.credit span{white-space:nowrap}
+.tip{position:absolute;pointer-events:none;z-index:4;background:rgba(8,12,22,.95);border:1px solid var(--line);border-radius:5px;padding:6px 9px;font-size:12.5px;line-height:1.35;display:none;max-width:240px;white-space:nowrap}
+.tip b{font-size:14px}
+.tip small{color:var(--muted)}
+.maplibregl-ctrl-top-right{top:76px;right:2px}
+.maplibregl-ctrl-bottom-left{left:364px;bottom:38px}
+.maplibregl-ctrl-group{background:#101828;border:1px solid var(--line)}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)}
+.maplibregl-ctrl button .maplibregl-ctrl-icon{filter:invert(1)}
+.maplibregl-ctrl-scale{background:rgba(16,24,40,.8);color:var(--ink);border-color:var(--ink);font-family:inherit;font-size:11px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:var(--bg);font-size:15px;color:var(--muted);transition:opacity .4s}
+.loading.done{opacity:0;pointer-events:none}
+
+dialog{max-width:760px;width:calc(100% - 28px);max-height:calc(100% - 28px);background:#101828;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0;box-shadow:0 10px 50px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(4,7,14,.7)}
+.dlg{padding:22px 26px 20px;overflow:auto;max-height:calc(100vh - 30px);font-size:14.5px;line-height:1.55}
+.dlg h2{font-size:24px;letter-spacing:0;text-transform:none;color:var(--ink);border:0;margin:0 30px 4px 0;padding:0}
+.dlg h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:900;color:var(--accent);margin:20px 0 4px}
+.dlg p{margin:6px 0}
+.dlg ul,.dlg ol{margin:6px 0;padding-left:20px}
+.dlg li{margin:3px 0}
+.dlg a{color:var(--accent)}
+.dlg table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0;font-variant-numeric:tabular-nums}
+.dlg th,.dlg td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right}
+.dlg th:first-child,.dlg td:first-child{text-align:left}
+.dlg th{color:var(--muted);font-weight:900;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em}
+.dlg code{font-size:12.5px;background:var(--chip);padding:1px 4px;border-radius:3px}
+.dlg .lead{color:var(--muted)}
+
+@media (max-width:760px){
+  .panel{left:8px;right:8px;top:8px;width:auto;max-height:46%}
+  .card{left:8px;right:8px;bottom:8px;width:auto;max-height:48%}
+  .credit{display:none}
+  .north{top:auto;bottom:70px;right:8px}
+  .viewbtn{top:auto;bottom:132px;right:8px;flex-direction:column}
+  .maplibregl-ctrl-top-right{display:none}
+  .maplibregl-ctrl-bottom-left{left:0;bottom:50%}
+  .big b{font-size:32px}
+}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Interactive globe of sunny days per year"></div>
+<div class="loading" id="loading">Loading 25 years of sunshine…</div>
+
+<aside class="panel" id="panel">
+  <button class="hide" id="hide" aria-expanded="true">Hide</button>
+  <div class="kicker"><a href="../">Pensador Solutions · Web GIS portfolio</a></div>
+  <h1>Where the Sun Shines</h1>
+  <p class="sub">Sunny days for every place on Earth, counted day by day from 25 years of NASA satellite records, 2001 to 2025. Click anywhere for the full year.</p>
+
+  <h2>Show</h2>
+  <div class="chips" id="metrics"></div>
+  <p class="what" id="what"></p>
+
+  <h2>When</h2>
+  <div class="chips" id="seasons"></div>
+  <div class="months" id="months"></div>
+  <div class="rowline"><button class="linkbtn" id="play" aria-pressed="false">▶ Play the year</button></div>
+
+  <h2>Legend</h2>
+  <p class="legend-title" id="legTitle"></p>
+  <div class="ramp" id="ramp"></div>
+  <div class="ticks" id="ticks"></div>
+  <div class="rowline"><label for="minv">Only show at least</label><input type="range" id="minv" min="0" max="100" value="0" step="1"><output id="minOut">any</output></div>
+  <div class="checks">
+    <label><input type="checkbox" id="dimOcean" checked> Dim the oceans</label>
+    <label><input type="checkbox" id="smooth" checked> Smooth</label>
+    <label><input type="checkbox" id="showCities" checked> Cities</label>
+  </div>
+
+  <h2 id="rankHead">Sunniest cities</h2>
+  <div class="rowline" style="margin-top:0">
+    <select id="scope" aria-label="Where to rank"><option value="world">World</option><option value="us">United States</option><option value="view">In this view</option></select>
+    <select id="minpop" aria-label="Smallest city to include"><option value="100000">100,000+ people</option><option value="500000">500,000+</option><option value="1000000">1 million+</option><option value="20000">20,000+</option></select>
+    <select id="order" aria-label="Order"><option value="most">Most</option><option value="least">Least</option></select>
+  </div>
+  <ol class="top" id="top"></ol>
+
+  <p class="small">Each value is the average for a grid cell 1° on a side (about 69 miles north to south), so one valley or one side of a mountain can differ. <button class="linkbtn" id="aboutBtn">Method, accuracy and sources</button></p>
+</aside>
+
+<div class="viewbtn" role="group" aria-label="Map view"><button id="vGlobe" aria-pressed="true">Globe</button><button id="vFlat" aria-pressed="false">Flat</button></div>
+<button class="north" id="north" title="North arrow. Click to turn north up." aria-label="North arrow. Click to turn north up."><svg id="narrow" width="22" height="40" viewBox="0 0 22 40"><text x="11" y="10" text-anchor="middle" font-size="11" font-weight="900" fill="#f1efe6">N</text><path d="M11 13 L17 36 L11 31 L5 36 Z" fill="#f1efe6"/></svg></button>
+
+<section class="card" id="card" aria-live="polite">
+  <button class="x" id="cardX" aria-label="Close">×</button>
+  <div id="cardBody"></div>
+</section>
+
+<div class="credit"><span>Data: NASA POWER v10 (CERES SYN1deg daily cloud, sunlight and UV), 2001 to 2025, retrieved Dec 28, 2026.</span> <span>Base map: Natural Earth 5.1.</span> <span>View: globe (vertical perspective) or Web Mercator; data grid 1° × 1°, WGS 84.</span> <span>Map and analysis: Pensador Solutions LLC, Tucson, Arizona, built with Claude (Anthropic), December 2026.</span></div>
+<div class="tip" id="tip"></div>
+
+<dialog id="about" aria-labelledby="aboutH">
+  <div class="dlg">
+    <button class="x" id="aboutX" aria-label="Close">×</button>
+    <h2 id="aboutH">Method, accuracy and sources</h2>
+    <p class="lead">What this map counts, how it was checked, and where not to trust it.</p>
+
+    <h3>What counts as a sunny day</h3>
+    <p>For every day from January 1, 2001 to December 31, 2025, NASA's record gives the share of the sky covered by cloud during daylight, averaged over a 1° grid cell. Each day is sorted with the U.S. National Weather Service sky-cover rule:</p>
+    <ul>
+      <li><b>Clear:</b> 30% cloud or less (0 to 3 tenths of the sky).</li>
+      <li><b>Partly cloudy:</b> more than 30% and up to 70% (4 to 7 tenths).</li>
+      <li><b>Cloudy:</b> more than 70% (8 to 10 tenths).</li>
+    </ul>
+    <p><b>Sunny days = clear + partly cloudy days.</b> This is the same recipe behind the familiar "300 days of sunshine" city claims. The numbers shown are 25-year averages of days per month, summed for the period you pick.</p>
+
+    <h3>Vitamin D days</h3>
+    <p>Skin makes vitamin D from UVB light, and almost none arrives when the sun is low. A <b>vitamin D day</b> here is a day when the midday UV index, clouds included, reaches 3 or more, a threshold public-health agencies commonly use for meaningful UV. Months with fewer than one such day in four are labeled <b>vitamin D winter</b>.</p>
+    <p>NASA publishes the UV index as a 24-hour average. It is converted here to a midday value using the sun's path for that latitude and date (peak hour ÷ daily mean of cos(solar zenith angle)<sup>2.95</sup>). Tested against NASA's hourly UV index at 12 cities for all of 2019, the estimate had no overall bias, a mean error of 0.23 UV index points, and put 98.5% of days on the right side of the threshold; yearly counts were within 7 days.</p>
+    <p>This is sun potential, not a personal dose. Skin tone, age, clothing, sunscreen, shade and time outdoors all change what a person makes, and none of this is medical advice.</p>
+
+    <h3>Solar energy</h3>
+    <p>Average sunlight reaching flat ground, in kilowatt-hours per square meter per day. The same number is often called peak sun hours and is the starting point for sizing solar panels.</p>
+
+    <h3>How it was checked</h3>
+    <div id="validation"></div>
+
+    <h3>Limits you should know</h3>
+    <ul>
+      <li><b>Coarse cells.</b> A cell is 1° of latitude by 1° of longitude: 69 miles north to south and about 58 miles east to west at Tucson's latitude. Coasts, mountains and valleys inside one cell are averaged together, so a foggy coast and a sunny inland valley can share one number. City rankings use the cell the city sits in.</li>
+      <li><b>Satellites see more cloud than people do.</b> Thin high cloud that a person would still call a sunny day counts as cloud here.</li>
+      <li><b>The record is not perfectly even.</b> The cloud product blends polar-orbiting and geostationary satellites, and the satellites were replaced over the years. A "trend since 2001" layer was built, tested and left out, because the changes it showed lined up with the years geostationary satellites were replaced (2004, 2017 and 2018) and with the edges of each satellite's field of view, not with climate. Where the first 17 years and the last 8 years disagree by more than 20 days, the click panel says so. A faint seam near 40° W in the Atlantic is the same effect.</li>
+      <li><b>Polar regions.</b> Days with no daylight have no daytime cloud value and are not counted as sunny or cloudy. The flat view stops at 85° latitude.</li>
+      <li><b>Averages hide swings.</b> The click panel gives the typical year-to-year swing (one standard deviation) for each place.</li>
+    </ul>
+
+    <h3>Steps</h3>
+    <ol>
+      <li>Read daily <code>CLOUD_AMT_DAY</code>, <code>ALLSKY_SFC_SW_DWN</code> and <code>ALLSKY_SFC_UV_INDEX</code> from the NASA POWER public data store (Zarr on Amazon S3), local solar time, 9,131 days × 64,800 cells.</li>
+      <li>Classify each day, count by month and year, and average the 25 years.</li>
+      <li>Estimate midday UV index and count days at 3 or more.</li>
+      <li>Pack the monthly grids into one 1.8 MB file. The browser paints them onto the globe itself, so there is no map server and no API key.</li>
+    </ol>
+    <p>The Python scripts for every step are in <a href="https://github.com/b-rad-b/maps/tree/main/sunny-days/method" rel="noopener">the method folder</a>.</p>
+
+    <h3>Sources</h3>
+    <ul>
+      <li>NASA Langley Research Center, POWER Project, version 10 daily data, from CERES SYN1deg (Terra, Aqua, NOAA-20 and geostationary imagers). Data for 2001-01-01 to 2025-12-31, retrieved December 28, 2026. <a href="https://power.larc.nasa.gov/" rel="noopener">power.larc.nasa.gov</a></li>
+      <li>Natural Earth 5.1, 1:50 million coastlines, borders and lakes, and 1:10 million populated places (public domain).</li>
+      <li id="srcNoaa"></li>
+      <li>MapLibre GL JS 5.24 (BSD-3-Clause), Noto Sans (OFL), Lato (OFL).</li>
+    </ul>
+    <p class="lead" style="font-size:12.5px;margin-top:16px">Map view: globe (vertical perspective) or Web Mercator. Data grid: 1° × 1° latitude and longitude, WGS 84. Scale bar is in miles and is true at the center of the view. Map and analysis by Pensador Solutions LLC, Tucson, Arizona, built with Claude (Anthropic). December 2026.</p>
+  </div>
+</dialog>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="validation.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
