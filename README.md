@@ -15,6 +15,7 @@ One real question per web GIS platform. Live at https://b-rad-b.github.io/maps/
 | `coffee-white-space/` | Wherobots (Apache Sedona) + deck.gl | Live |
 | `white-space/optimyze/`, `the-joint/`, `sprouts/` | Wherobots + deck.gl (brand recipes) | Live |
 | `mapbox-new-spain/` | Mapbox GL JS 3 + Mapbox Studio style (historic route, 3D terrain) | Live |
+| `gravity-model/` | Python notebook (Huff gravity model of Tucson grocery stores, written lesson by lesson) | In progress |
 | Drive-thru coffee site selection | CARTO Builder | Building |
 | Change Watch | ArcGIS Online / Experience Builder | Next |
 | Beaver survey planning map | Felt | Planned |
