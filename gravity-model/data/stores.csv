@@ -1,0 +1,110 @@
+store_id,banner,address,city,building_sqft,size_source,grocery_share,lat,lon
+S001,AJ's,2805 E Skyline Dr,Tucson,32000,building footprint,1.0,32.324501,-110.931535
+S002,Albertsons,1350 N Silverbell Rd,Tucson,62000,building footprint,1.0,32.23866,-111.003995
+S003,Albertsons,2854 N Campbell Ave,Tucson,53000,building footprint,1.0,32.258673,-110.942639
+S004,Albertsons,5085 N la Canada Dr,Tucson,57000,building footprint,1.0,32.29893,-110.996503
+S005,Albertsons,6600 E Grant Rd,Tucson,47000,building footprint,1.0,32.247795,-110.851981
+S006,Albertsons,7300 N la Cholla Blvd,Tucson,55000,banner median (estimate),1.0,32.339452,-111.011351
+S007,Bashas',15310 N Oracle Rd,Tucson,59000,building footprint,1.0,32.483593,-110.920422
+S008,Bashas',2000 W River Rd,Tucson,55000,banner median (estimate),1.0,32.3067,-111.010518
+S009,Bashas',3275 N Swan Rd,Tucson,58000,building footprint,1.0,32.266475,-110.893774
+S010,Bashas',6900 E Sunrise Dr,Tucson,53000,building footprint,1.0,32.306424,-110.845309
+S011,Bashas',8360 N Thornydale Rd,Tucson,53000,building footprint,1.0,32.358055,-111.044432
+S012,Costco,1650 E Tucson Marketplace Blvd,Tucson,152000,building footprint,0.4,32.180551,-110.947162
+S013,Costco,3901 W Costco Dr,Tucson,140000,building footprint,0.4,32.326175,-111.049761
+S014,Costco,6255 E Grant Rd,Tucson,163000,building footprint,0.4,32.251869,-110.859358
+S015,El Herradero,1310 W Prince Rd,Tucson,30000,assumed (estimate),1.0,32.272895,-110.993528
+S016,El Super,3372 6th Ave,Tucson,48000,assumed (estimate),1.0,32.185699,-110.969619
+S017,Food City,1221 W Irvington Rd,Tucson,55000,building footprint,1.0,32.161452,-110.990482
+S018,Food City,1225 W Saint Marys Rd,Tucson,50000,banner median (estimate),1.0,32.22855,-110.990822
+S019,Food City,1740 W Ajo Way,Tucson,30000,building footprint,1.0,32.179594,-111.002095
+S020,Food City,2000 E Irvington Rd,Tucson,45000,building footprint,1.0,32.161454,-110.941908
+S021,Food City,3030 E 22nd St,Tucson,50000,banner median (estimate),1.0,32.206203,-110.927637
+S022,Food City,3923 N Flowing Wells Rd,Tucson,50000,banner median (estimate),1.0,32.27816,-110.996209
+S023,Food City,428 W Valencia Rd,Tucson,63000,building footprint,1.0,32.135017,-110.976462
+S024,Fry's,10450 N la Canada Dr,Oro Valley,56000,building footprint,1.0,32.396373,-110.993964
+S025,Fry's,10661 N Oracle Rd,Oro Valley,61000,building footprint,1.0,32.400726,-110.957571
+S026,Fry's,11350 W Tangerine Rd,Marana,123000,press release,1.0,32.424946,-111.199869
+S027,Fry's,12100 N Thornydale Rd,Marana,109000,building footprint,1.0,32.426217,-111.045404
+S028,Fry's,15950 S Rancho Sahuarita Blvd,Sahuarita,105000,building footprint,1.0,31.960168,-110.985673
+S029,Fry's,1795 W Valencia Rd,Tucson,101000,building footprint,1.0,32.132069,-111.004706
+S030,Fry's,2001 E Irvington Rd,Tucson,56000,building footprint,1.0,32.164675,-110.941934
+S031,Fry's,2480 N Swan Rd,Tucson,67000,building footprint,1.0,32.252601,-110.891292
+S032,Fry's,3640 S 16th Ave,Tucson,68000,banner median (estimate),1.0,32.180286,-110.98269
+S033,Fry's,3770 W Ina Rd,Tucson,68000,building footprint,1.0,32.338656,-111.046166
+S034,Fry's,4036 N 1st Ave,Tucson,70000,building footprint,1.0,32.280581,-110.959782
+S035,Fry's,4150 N 22nd St,Tucson,62000,building footprint,1.0,32.205117,-110.904107
+S036,Fry's,555 E Grant Rd,Tucson,61000,building footprint,1.0,32.251505,-110.962416
+S037,Fry's,7050 E 22nd St,Tucson,69000,building footprint,1.0,32.204637,-110.842486
+S038,Fry's,7050 E Golf Links Rd,Tucson,53000,building footprint,1.0,32.190315,-110.842446
+S039,Fry's,7812 E Speedway Blvd,Tucson,68000,building footprint,1.0,32.234208,-110.825719
+S040,Fry's,7870 N Silverbell Rd,Tucson,57000,building footprint,1.0,32.350006,-111.100114
+S041,Fry's,8080 S Houghton Rd,Tucson,68000,building footprint,1.0,32.104952,-110.774038
+S042,Fry's,9401 E 22nd St,Tucson,58000,building footprint,1.0,32.207617,-110.791809
+S043,Grantstone,8 W Grant Rd,Tucson,59000,building footprint,1.0,32.251027,-110.972572
+S044,Lee Lee,1990 W Orange Grove Rd,Tucson,53000,building footprint,1.0,32.32406,-111.010276
+S045,Natural Grocers,3016 E Broadway Blvd,Tucson,19000,building footprint,1.0,32.221124,-110.927316
+S046,Natural Grocers,5600 E River Rd,Tucson,15000,building footprint,1.0,32.272902,-110.873398
+S047,Natural Grocers,6320 N Oracle Rd,Tucson,17000,banner median (estimate),1.0,32.321561,-110.973402
+S048,Safeway,10380 E Broadway Blvd,Tucson,58000,building footprint,1.0,32.219597,-110.771264
+S049,Safeway,12122 N Rancho Vistoso Blvd,Oro Valley,55000,banner median (estimate),1.0,32.426764,-110.959352
+S050,Safeway,1305 W Duval Mine Rd,Sahuarita,52000,building footprint,1.0,31.900867,-110.992796
+S051,Safeway,13380 E Mary Ann Cleveland Way,Vail,60000,building footprint,1.0,32.05025,-110.7087
+S052,Safeway,1551 W Saint Marys Rd,Tucson,55000,banner median (estimate),1.0,32.22781,-110.998071
+S053,Safeway,1767 E Prince Rd,Tucson,39000,building footprint,1.0,32.273546,-110.945255
+S054,Safeway,1940 E Broadway Blvd,Tucson,58000,building footprint,1.0,32.220027,-110.942844
+S055,Safeway,2140 W Grant Rd,Tucson,50000,building footprint,1.0,32.252296,-111.012648
+S056,Safeway,260 W Continental Rd,Green Valley,48000,building footprint,1.0,31.852724,-110.996451
+S057,Safeway,2940 W Valencia Rd,Tucson,55000,building footprint,1.0,32.135072,-111.02981
+S058,Safeway,4752 E Sunrise Dr,Tucson,55000,banner median (estimate),1.0,32.30738,-110.891463
+S059,Safeway,6360 E Golf Links Rd,Tucson,61000,building footprint,1.0,32.190232,-110.85594
+S060,Safeway,7110 N Oracle Rd,Tucson,55000,banner median (estimate),1.0,32.335826,-110.974896
+S061,Safeway,7177 E Tanque Verde Rd,Tucson,59000,building footprint,1.0,32.251912,-110.83918
+S062,Safeway,9050 E Valencia Rd,Tucson,45000,building footprint,1.0,32.117885,-110.799115
+S063,Safeway,9100 N Silverbell Rd,Tucson,57000,building footprint,1.0,32.372449,-111.136941
+S064,Safeway,9125 E Tanque Verde Rd,Tucson,43000,building footprint,1.0,32.258905,-110.797142
+S065,Safeway,9460 E Golf Links Rd,Tucson,55000,banner median (estimate),1.0,32.190148,-110.79116
+S066,Sam's Club,4701 N Stone Ave,Tucson,136000,building footprint,0.4,32.291912,-110.971312
+S067,Sprouts,10015 E Old Vail Rd,Tucson,34000,building footprint,1.0,32.090855,-110.778592
+S068,Sprouts,18755 S Nogales Hwy,Green Valley,30000,building footprint,1.0,31.908529,-110.979151
+S069,Sprouts,3860 W River Rd,Tucson,29000,building footprint,1.0,32.32228,-111.043558
+S070,Sprouts,4282 N 1st Ave,Tucson,25000,building footprint,1.0,32.285275,-110.959536
+S071,Sprouts,4645 E Speedway Blvd,Tucson,29000,banner median (estimate),1.0,32.237298,-110.893614
+S072,Sprouts,4800 S Landing Way,Tucson,23000,building footprint,1.0,32.165035,-110.98855
+S073,Sprouts,7665 N Oracle Rd,Oro Valley,29000,banner median (estimate),1.0,32.346712,-110.977944
+S074,Sprouts,7877 E Broadway Blvd,Tucson,29000,banner median (estimate),1.0,32.222509,-110.824833
+S075,Target,10555 N Oracle Rd,Oro Valley,126000,building footprint,0.15,32.399055,-110.959769
+S076,Target,1225 W Irvington Rd,Tucson,137000,building footprint,0.15,32.160838,-110.990066
+S077,Target,3699 E Broadway Blvd,Tucson,125000,building footprint,0.15,32.22277,-110.914797
+S078,Target,3901 W Ina Rd,Tucson,124000,building footprint,0.15,32.335603,-111.048832
+S079,Target,4040 N Oracle Rd,Tucson,178000,building footprint,0.15,32.280189,-110.97618
+S080,Target,6500 E Grant Rd,Tucson,117000,building footprint,0.15,32.249187,-110.853397
+S081,Target,9615 E Old Spanish Trl,Tucson,138000,building footprint,0.15,32.207681,-110.786464
+S082,Trader Joe's,1101 N Wilmot Rd,Tucson,13000,banner median (estimate),1.0,32.237145,-110.858913
+S083,Trader Joe's,2150 E Broadway Blvd,Tucson,13000,building footprint,1.0,32.22113,-110.94
+S084,Trader Joe's,4209 N Campbell Ave,Tucson,12000,building footprint,1.0,32.283625,-110.944764
+S085,Trader Joe's,4766 E Grant Rd,Tucson,13000,building footprint,1.0,32.249784,-110.891024
+S086,Trader Joe's,7912 N Oracle Rd,Oro Valley,13000,banner median (estimate),1.0,32.350518,-110.973178
+S087,Walmart Neighborhood Market,2175 W RUTHRAUFF RD,Tucson,39000,building footprint,1.0,32.293342,-111.012929
+S088,Walmart Neighborhood Market,2550 S Kolb Rd,Tucson,40000,building footprint,1.0,32.193129,-110.842245
+S089,Walmart Neighborhood Market,2565 E COMMERCE CENTER PL,Tucson,40000,building footprint,1.0,32.147488,-110.933362
+S090,Walmart Neighborhood Market,2823 W VALENCIA RD,Tucson,41000,building footprint,1.0,32.132789,-111.026619
+S091,Walmart Neighborhood Market,3925 E GRANT RD,Tucson,40000,building footprint,1.0,32.251723,-110.909017
+S092,Walmart Neighborhood Market,5500 E 22ND ST,Tucson,40000,building footprint,1.0,32.205807,-110.874011
+S093,Walmart Neighborhood Market,7951 N Oracle Rd,Oro Valley,42000,building footprint,1.0,32.350837,-110.977182
+S094,Walmart Neighborhood Market,831 E Fort Lowell Rd,Tucson,44000,building footprint,1.0,32.265541,-110.958585
+S095,Walmart Neighborhood Market,8640 E Broadway Blvd,Tucson,40000,building footprint,1.0,32.219914,-110.807913
+S096,Walmart Supercenter,1260 E TUCSON MARKETPLACE BLVD,Tucson,156000,building footprint,0.35,32.185538,-110.953545
+S097,Walmart Supercenter,1650 W VALENCIA RD,Tucson,121000,building footprint,0.35,32.136394,-111.000776
+S098,Walmart Supercenter,18680 S NOGALES HWY,Green Valley,182000,building footprint,0.35,31.912066,-110.98222
+S099,Walmart Supercenter,2150 E Tangerine Rd,Oro Valley,200000,building footprint,0.35,32.425785,-110.941262
+S100,Walmart Supercenter,2711 S Houghton Rd,Tucson,95000,building footprint,0.35,32.190852,-110.770306
+S101,Walmart Supercenter,3435 E Broadway Blvd,Tucson,108000,building footprint,0.35,32.22368,-110.919203
+S102,Walmart Supercenter,455 E WETMORE RD,Tucson,96000,building footprint,0.35,32.288001,-110.965067
+S103,Walmart Supercenter,7150 E SPEEDWAY BLVD,Tucson,172000,building footprint,0.35,32.234045,-110.839644
+S104,Walmart Supercenter,7635 N la Cholla Blvd,Tucson,200000,building footprint,0.35,32.34536,-111.015759
+S105,Walmart Supercenter,8280 N CORTARO RD,Tucson,206000,building footprint,0.35,32.356247,-111.089567
+S106,Walmart Supercenter,9260 S Houghton Rd,Tucson,99000,building footprint,0.35,32.08479,-110.776085
+S107,Whole Foods,3360 E Speedway Blvd,Tucson,51000,building footprint,1.0,32.23575,-110.921484
+S108,Whole Foods,5555 E River Rd,Tucson,35000,building footprint,1.0,32.27491,-110.874329
+S109,Whole Foods,7133 N Oracle Rd,Tucson,31000,building footprint,1.0,32.336519,-110.978118
